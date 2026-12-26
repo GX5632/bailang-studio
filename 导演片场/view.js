@@ -215,14 +215,20 @@ export function setup(canvas){
   modelPass(mode,()=>draw(dest,cam,width,height))
  }
  // A set plate borrows the renderer but never the editor's selection or orbit.
- function plate(scene,t,shot,dest,width,mode,ratio,restore,time,hideCast=true){
+ function plate(scene,t,shot,dest,width,mode,ratio,restore,time,hideCast=true,inspectId){
   try{
    update(scene,true);frameAt(scene,t);
    if(hideCast)for(const g of objects.values())if(['a','b'].includes(g.userData.kind))g.visible=false;
    renderer.shadowMap.needsUpdate=true;
    if(shot.preview==='iso')isoView(shot,dest,width,ratio);
    else if(shot.preview==='scale')scaleView(scene,shot,dest,width,ratio);
-   else film(shot,dest,width,mode,ratio)
+   else{
+    film(shot,dest,width,mode,ratio);
+    if(inspectId){
+     const probe=inspector(ratio);
+     try{return probe.sample(inspectId)}finally{probe.dispose()}
+    }
+   }
   }finally{update(restore,true);frameAt(restore,time)}
  }
  function isoView({w,d,h,paths,bays,bay,boardX,entry,exit,landing=0},dest,width,ratio){
