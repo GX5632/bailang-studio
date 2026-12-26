@@ -571,7 +571,7 @@ function cinema(auto,single=false){
 }
 $('deliver').onclick=()=>{pause();identify(project);deliver(project,d,view,redrawCinema,onlyShot??cutAt(d,offset).i,save)};
 $('play').onclick=()=>cinema(true);$('large').onclick=()=>cinema(false);
-$('inspectView').onclick=()=>cameraReport({scene:d,view,timeline,ratio:aspect(project.story?.brief?.ratio),displayName,film,toast});
+$('inspectView').onclick=()=>cameraReport({scene:d,view,timeline,ratio:aspect(project.story?.brief?.ratio),displayName,film,toast,change,part:project.story?.parts.find(p=>d.uid&&p.link===d.uid)});
 $('exit').onclick=()=>$('cinema').close();$('cinema').onclose=()=>{pause();view.resetActors();stage();film()};
 $('toggle').onclick=()=>playing?pause():play();$('seek').oninput=e=>{pause();showFrame(+e.target.value)};
 document.onkeydown=e=>{

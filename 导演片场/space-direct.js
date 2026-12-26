@@ -7,6 +7,8 @@ import {obstacle,coverage} from './space-coverage.js';
 import {aspect} from './format.js';
 import {round,sample,shotStart} from './motion.js';
 import {stageDrafts} from './staging.js';
+import {perform} from './space-performance.js';
+import {reviewCut} from './space-framing.js';
 import {breadth} from './scale.js';
 
 import {distance,heading,schedule,fixedPaths,closest,stationary} from './space-traffic.js';
@@ -90,7 +92,9 @@ export function direction(scene,a,objects,byId){
  }
  const enter=cue?.entry??/进门|推门|走进|冲进|跑进|快步进|跨进|进屋|走入|进来/.test(text);
  const start=find(cue?.from)||(['window','door'].includes(cue?.from)?cue.from:null)||place(move?.[1]||'');
- const target=find(cue?.target)||place(move?.[2]||text);
+ // An arrival scripted for a later shot cannot also choose the opening mark.
+ const later=scene.beats?.some(b=>b.actor===a.name&&b.action==='walk');
+ const target=find(cue?.target)||(later?start:place(move?.[2]||text));
  const from=enter?'door':start&&target&&start!==target?start:null;
  if(scene.retake){
   const anchors=[from,target].filter(o=>o?.uid&&scene.retake.added.has(o.uid));
@@ -223,9 +227,11 @@ export function directSpace(s,scene,byId,notes,format,interaction){
    keys.at(-1).yaw=a.yaw
   }
   const local=[...notes];
+  // Never retime a precomputed prop interaction or a director's existing take.
+  if(!interaction&&scene.beats)perform(s,scene,cast,blocks,byId,local,reachable);
   const inspection=directShot(s,scene,cast,blocks,ratio,plan.end,local,byId,cues,corridor?plan:null);
-  const timing=plan.tracks.map(({a,keys,wait,detour})=>({name:a.name,color:cast.indexOf(a),wait,detour,
-   start:keys.find(k=>k.action==='walk'||k.action==='run')?.time||0,end:keys.at(-1).time}));
+  const timing=plan.tracks.map(({a,wait,detour})=>({name:a.name,color:cast.indexOf(a),wait,detour,
+   start:a.keys.find(k=>k.action==='walk'||k.action==='run')?.time||0,end:a.keys.at(-1).time}));
   return {s:structuredClone(s),notes:[...new Set(local)],timing,first:plan.first,
    nearest:plan.nearest,at:plan.time,inspection,score:plan.score+(inspection?.wide?.remaining||0)*3}
  }
@@ -271,12 +277,28 @@ function directShot(s,scene,cast,blocks,ratio,end,notes,byId,cues,passage){
    if(line){shot.beat=line.text;shot.beatId=p.lineIds[line.line-1]}
   }
  }else{
-  stageDrafts(s,{drafts:structuredClone(p.drafts)},ratio,false,(items,name)=>{
+  const drafts=structuredClone(p.drafts);
+  for(const c of drafts){
+   const row=scene.doubles?.get(c.target);
+   if(row&&Object.values(s.items).some(o=>!o.hide&&o.name===c.target&&rowFor(byId,o)?.id===row.id))
+    c.note=[c.note,'白模替身 · '+row.name].filter(Boolean).join('　')
+  }
+  stageDrafts(s,{drafts},ratio,false,(items,name)=>{
+   if(name==='空间'||name===p.place)return [];
    const exact=items.filter(o=>o.name===name);
    const found=exact.length?exact:items.filter(o=>rowFor(byId,o)?.aliases?.includes(name));
    if(name&&found.length!==1)notes.push(name+' · 分镜主体不唯一或未就位');
-   return found.map(o=>({...o,modelSize:rowFor(byId,o)?.size}))
+   return found.map(o=>{const size=rowFor(byId,o)?.size;return size?{...o,modelSize:size}:o})
   });
+  // Validate the final storyboard poses, not the temporary coverage used for layout.
+  if(s.shell&&!scene.retake)for(const [i,c] of s.shots.entries()){
+   if(p.drafts[i].frames||p.drafts[i].follow||Number.isFinite(p.drafts[i].x))continue;
+   const check=reviewCut(s,i,{bindings:[],...p},byId,ratio);
+   if(check.shot){
+    s.shots[i]=check.shot;
+    notes.push('第 '+(i+1)+' 镜 · '+check.mode+(check.sideChange?'，请复核轴线':''))
+   }else if(check.issues.length)notes.push('第 '+(i+1)+' 镜 · '+check.issues[0].type+'，需复核')
+  }
   notes.push('沿用原分镜，逐镜核对取景');
   inspection=null
  }

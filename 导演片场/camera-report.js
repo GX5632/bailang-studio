@@ -2,6 +2,9 @@ import {cameraAt} from './camera-motion.js';
 import {round,shotStart} from './motion.js';
 import {stateAt} from './prop-state.js';
 import {loaded} from './atoms.js';
+import {primitives} from './space-intent.js';
+import {reviewCut} from './space-framing.js';
+import {orderOf} from './cuts.js';
 
 function times(s,current){
  const shot=s.shots[s.at],base=shotStart(s),start=round(base+(shot.inSec||0));
@@ -22,7 +25,7 @@ function times(s,current){
  return [...selected].sort((a,b)=>a-b)
 }
 const labels={outside:'主体出画',blocked:'主体被挡',clear:'主体可见',hidden:'主体已隐藏',tiny:'主体过小或画面边缘',cropped:'主体贴边或裁切',missing:'模型缺失'};
-export function cameraReport({scene,view,timeline,ratio,displayName,film,toast}){
+export function cameraReport({scene,view,timeline,ratio,displayName,film,toast,part,change}){
  timeline.stop();
  const ids=Object.keys(scene.items).filter(id=>scene.items[id].kind!=='lamp');
  if(!ids.length)return toast('请先放入人物或道具');
@@ -64,6 +67,51 @@ export function cameraReport({scene,view,timeline,ratio,displayName,film,toast})
    finally{view.frameAt(scene,current);film()}
   }
   grid.setAttribute('aria-busy','false')
+ }
+ if(scene.shell&&change){
+  const check=document.createElement('button');check.id='checkScene';check.textContent='检查全场';
+  sel.after(check);
+  check.onclick=async()=>{
+   ++generation;check.disabled=true;sel.hidden=true;
+   grid.replaceChildren();grid.className='sceneChecks';grid.setAttribute('aria-busy','true');
+   const rows=new Map(primitives.map(r=>[r.id,r]));
+   for(const o of Object.values(scene.items))for(const obj of [o,...o.states||[]]){
+    const r=obj.asset&&loaded(obj.asset)?.row;if(r)rows.set(r.id,r)
+   }
+   const initial=JSON.stringify(scene),changes=[],title=modal.querySelector('p');
+   modal.querySelector('small').textContent='按剪辑顺序核对整镜。采用建议会替换勾选机位的构图、运镜和跟拍设置，保留动作与剪辑，可撤销。';
+   let warnings=0;
+   for(const [j,i] of orderOf(scene).entries()){
+    title.textContent='检查中　'+(j+1)+' / '+scene.shots.length;
+    await new Promise(ok=>requestAnimationFrame(ok));
+    if(!modal.open)return;
+    const r=reviewCut(scene,i,part||{bindings:[]},rows,ratio);
+    if(!r.error&&!r.issues.length)continue;
+    warnings++;
+    const label=document.createElement('label'),box=document.createElement('input');
+    box.type='checkbox';box.disabled=!r.shot;
+    const issue=r.error||[...new Set(r.issues.map(a=>a.type))].join('、');
+    const result=r.shot?r.mode+' · '+r.shot.mm+' mm'+(r.sideChange?' · 跨轴':''):'请手动核对';
+    label.append(box,document.createTextNode('CAM '+String(i+1).padStart(2,'0')+'　'+scene.shots[i].name+'　·　'+issue+'　→　'+result));
+    grid.append(label);
+    if(r.shot)changes.push({box,i,shot:r.shot})
+   }
+   title.textContent=scene.shots.length+' 镜　·　'+warnings+' 镜待核对　·　'+changes.length+' 个可选方案';
+   grid.setAttribute('aria-busy','false');check.remove();
+   if(!changes.length)return;
+   const select=document.createElement('button'),apply=document.createElement('button');
+   select.textContent='全选建议';select.id='selectAngles';apply.id='applyAngles';apply.className='primary';
+   const update=()=>{
+    const n=changes.filter(v=>v.box.checked).length;apply.disabled=!n;apply.textContent='采用 '+n+' 个机位';
+    select.textContent=n===changes.length?'取消全选':'全选建议'
+   };
+   select.onclick=()=>{const all=changes.every(v=>v.box.checked);for(const v of changes)v.box.checked=!all;update()};
+   grid.onchange=update;update();modal.querySelector('header').append(select,apply);
+   apply.onclick=()=>{
+    if(initial!==JSON.stringify(scene)){title.textContent='片场已变更，请关闭后重新检查';return}
+    modal.close();change(()=>{for(const v of changes)if(v.box.checked)scene.shots[v.i]=v.shot})
+   }
+  }
  }
  sel.onchange=scan;scan()
 }

@@ -64,7 +64,8 @@ const requestStats=new WeakMap();
 function dialog(title,body){
  const el=document.createElement('dialog');el.className='aiDialog';el.id='aiDialog';
  el.innerHTML=`<div class="aiRow"><h2>${title}</h2><div class="spacer"></div><button id="aiClose" aria-label="关闭">×</button></div>${body}<div class="aiProgress" hidden><div><span>处理中</span><time></time></div><progress aria-label="模型处理进度"></progress></div><p id="aiStatus" role="status"></p>`;
- const mark=$('desk').querySelector('img').cloneNode();
+ const brand=$('desk'),mark=brand.querySelector('img')?.cloneNode()??document.createElement('strong');
+ if(mark.tagName==='STRONG')mark.textContent=brand.textContent.trim()||'百浪';
  mark.className='logBrand';bindLogo(mark);el.querySelector('.aiRow').prepend(mark);
  document.body.append(el);
  let controller;
@@ -239,10 +240,11 @@ export function advise(kind,input,ctx,apply){
  })
 }
 
-export function jsonClient(c,signal){return async prompt=>{
+const deepSeekChat=c=>c.protocol==='chat'&&new URL(c.url).hostname==='api.deepseek.com';
+export function jsonClient(c,signal,flowLimit){return async prompt=>{
    signal.throwIfAborted();
    const args=c.protocol==='chat'?{model:c.model,messages:[{role:'user',content:prompt}]}:{model:c.model,input:prompt};
-   if(new URL(c.url).hostname==='api.deepseek.com'&&c.protocol==='chat')Object.assign(args,{response_format:{type:'json_object'},thinking:{type:'enabled'},max_tokens:16384});
+   if(deepSeekChat(c))Object.assign(args,{response_format:{type:'json_object'},thinking:{type:'enabled'},max_tokens:flowLimit??16384});
    const stats=requestStats.get(signal);
    if(stats){stats.calls++;stats.start=performance.now()}
    const timeout=AbortSignal.timeout(600000);
@@ -251,7 +253,12 @@ export function jsonClient(c,signal){return async prompt=>{
     throw e
    });
    signal.throwIfAborted();
-   if(response.choices?.[0]?.finish_reason==='length'||response.status==='incomplete')throw Error('模型输出被截断，请提高输出上限或分集处理。未应用。');
+   if(response.choices?.[0]?.finish_reason==='length'||response.status==='incomplete'){
+    const used=Number(response.usage?.completion_tokens),reasoning=Number(response.usage?.completion_tokens_details?.reasoning_tokens);
+    logEvent('模型','输出被截断'+(args.max_tokens?' · 上限 '+args.max_tokens:'')+(Number.isFinite(used)?' · 输出 '+used:'')+(Number.isFinite(reasoning)?' · 思考 '+reasoning:''),true);
+    if(flowLimit)throw Error('本步输出被截断（上限 '+flowLimit+' tokens），未应用。'+(flowLimit<65536?'请调高单次输出上限，再点「继续拆解」。已通过的步骤会保留。':'已到最高档，请按集或按场拆分原稿后再试。'));
+    throw Error('模型输出被截断，未应用。请缩短单次输入或分集处理。')
+   }
    const content=c.protocol==='chat'?response.choices?.[0]?.message?.content:response.output_text||response.output?.flatMap(m=>m.content||[]).map(x=>x.text).join('');
    if(!content)throw Error('模型没有返回文本，未应用');return content
   }}
@@ -262,12 +269,22 @@ export function breakdownDialog(data,apply){
  <p>按段、逐场多次调用。发送原稿、故事设定、大纲、风格提示词、画幅及中间结果。失败时可在此窗口重试，已通过的步骤会保留。</p></div><div id="flowPreview" hidden><div class="aiRow" id="flowTabs"></div><pre id="flowContent"></pre><div id="flowCount"></div></div>`);
  if(!ui)return;
  const {el,c,run,status}=ui;el.classList.add('breakdownDialog');$('aiClose').title='关闭并放弃未采用的结果';
+ // Keep the ceiling outside the prompt so increasing it preserves verified stages.
+ const limit=deepSeekChat(c)?document.createElement('select'):null;
+ if(limit){
+  const label=document.createElement('label');
+  label.textContent='单次输出上限 · 含深度思考，较高上限可能增加费用';
+  limit.id='flowLimit';
+  for(const n of [16384,32768,65536])limit.add(new Option(n/1024+'K tokens',String(n)));
+  limit.value=c.model==='deepseek-flash'?'32768':'16384';
+  label.append(limit);$('flowIntro').append(label)
+ }
  const sourceBox=$('flowSource');sourceBox.value=source+'\n\n【设定】\n'+JSON.stringify(brief,null,2);
  const button=$('aiRun'),edit=$('aiEdit');
  button.textContent='开始拆解';
  button.onclick=()=>run(async signal=>{
   button.textContent='继续拆解';
-  const result=await decompose(source,brief,jsonClient(c,signal),status,cache);
+  const result=await decompose(source,brief,jsonClient(c,signal,limit?Number(limit.value):undefined),status,cache);
   if(!el.open||signal.aborted)return;
   const {parts,brief:b,report}=result;
   const head=(p,i)=>p.info.episode+'　场 '+(i+1)+'　'+[p.place,p.space,p.when].join(' · ');
