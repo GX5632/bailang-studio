@@ -49,8 +49,8 @@ function itemStatus(old,group,data){
 }
 // Every candidate is computed on a disposable copy. Only a narrow field patch
 // can flow back to the current stage. There is no matching by timeline index.
-export function planReflow(project,p,rows,useBody){
- const plan=blockingPlan(project,p,rows,useBody);
+export function planReflow(project,p,rows,useBody,spatial){
+ const plan=blockingPlan(project,p,rows,useBody,spatial);
  plan.ratio=aspect(project.story.brief?.ratio);
  for(const r of plan.shots.filter(r=>!r.added)){
   r.generated=r.next;
@@ -109,7 +109,7 @@ export function addPickup(plan,ids,id){
  plan.shots.push({uid:c.uid,added:true,next:c,type:'机位',cue:plan.input.all,requires,label:'补镜 · '+c.name});
  ids.add(c.uid);return c.uid
 }
-function blockingPlan(project,p,rows,useBody){
+function blockingPlan(project,p,rows,useBody,spatial){
  if(project.story.source!==project.story.parsed)throw Error('原稿有修改，请先重新分场并确认关联');
  const original=project.scenes.find(s=>s.uid===p.link);
  if(!original||p.site!==original.site)throw Error('请先核对本场关联的片场和地点');
@@ -121,7 +121,9 @@ function blockingPlan(project,p,rows,useBody){
  const all=[...rows,...primitives],byId=new Map(all.map(r=>[r.id,r]));
  const scene=readDirections(part,all);
  const total=shotStart(original,original.shots.length);
- const added=supplement(project,work,scene,byId,total,notes);
+ // Set revisions may only move generated routes affected by geometry.
+ // A script change or new prop needs its own explicit local review.
+ const added=spatial?new Map():supplement(project,work,scene,byId,total,notes);
  const held=new Set(),objects=Object.entries(work.items).filter(([,o])=>visible(o));
  const items=objects.map(([id,o])=>{
   const r=added.has(o.uid)?{added:true,old:clone(o),uid:o.uid,...added.get(o.uid)}:itemStatus(original.items[id],'items',base);
@@ -130,7 +132,7 @@ function blockingPlan(project,p,rows,useBody){
    held.add(o.uid);
    notes.push(o.name+' · 角色已移出名单，保留原表演供核对')
   }
-  if(r.protected||cue===r.prior)held.add(o.uid);
+  if(spatial?(!actor(o)||!base||r.protected||!spatial.has(o.uid)||o.keys?.some(k=>k.action==='pull')):(r.protected||cue===r.prior))held.add(o.uid);
   return {...r,id,cue,label:o.name,type:actor(o)?'人物':'道具'}
  });
  const shots=original.shots.map((c,i)=>({...itemStatus(c,'shots',base),type:'机位',i,
@@ -147,7 +149,7 @@ function blockingPlan(project,p,rows,useBody){
  // Bind both ends of an interaction before proposing either track. This also
  // covers removal of a previous push / pull, or a change of operator.
  const pair=new Set(items.filter(r=>r.old.keys?.some(k=>k.action==='pull'||k.action==='glide')).map(r=>r.uid));
- const cue=scene.interaction;
+ const cue=spatial?null:scene.interaction;
  let interaction;
  if(work.shell&&cue&&!cue.carry){
   const previous=items.filter(r=>pair.has(r.uid)&&!actor(r.old)&&rowFor(byId,r.old)?.id===cue.assetId);
@@ -199,7 +201,7 @@ function blockingPlan(project,p,rows,useBody){
  const candidates=take.s.shots;
  for(const r of shots){
   const old=r.old;
-  if(r.protected||r.prior===input.all&&!added.size)continue;
+  if(spatial||r.protected||r.prior===input.all&&!added.size)continue;
   const affected=items.filter(t=>t.next&&(!old.target||old.target===t.label||old.follow===t.id));
   if(!affected.length)continue;
   // The wide is solved for the complete new blocking. A close shot only

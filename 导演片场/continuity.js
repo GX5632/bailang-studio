@@ -48,6 +48,7 @@ function direct(project,part,s){
 export function fixedSet(source,title,ids){
  if(!validName(title)||!source.uid||!source.site)throw Error('请为布景命名，最多 28 字');
  const set={uid:uuid(),site:source.site,source:source.uid,title,template:source.template,seq:source.seq,items:{}};
+ if(source.setVersion)set.parent=source.setVersion;
  for(const k of ['kit','shell','aisle'])if(source[k]!==undefined)set[k]=structuredClone(source[k]);
  for(const [id,o] of Object.entries(itemsAt(source,0))){
   if(!ids.includes(id)||o.hide||['a','b','lamp'].includes(o.kind))continue;

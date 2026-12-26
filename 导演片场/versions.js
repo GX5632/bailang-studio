@@ -1,8 +1,9 @@
+import {outputIssues} from './output-source.js';
 import {visual} from './format.js';
 import {referenceImage,advise} from './models.js';
 import {esc} from './desk.js';
 const $=id=>document.getElementById(id);
-export function assetVersions(parent,asset,manager,save,render,toast,story={}){
+export function assetVersions(parent,asset,manager,save,render,toast,story={},project){
  if(!asset)return;
  const box=document.createElement('div');box.className='versions';parent.prepend(box);
  const type=asset.kind==='people'?'角色':asset.kind==='place'?'场景':'道具';
@@ -37,7 +38,11 @@ export function assetVersions(parent,asset,manager,save,render,toast,story={}){
  async function preview(){
   const v=list.find(v=>v.uid===select.value);picture.hidden=true;
   approve.disabled=v.uid===asset.selected;approve.textContent=approve.disabled?'已定版':'定版';
-  info.textContent=v.path;
+  const r=project?.prints?.find(t=>t.version===v.uid),issues=r&&outputIssues(project,r);
+  const reason=r?(issues.length?'待核对 · '+issues.join('、'):'取景来源一致'):v.stage?'来源不完整':'外部参考';
+  info.textContent=reason+' · '+v.path;
+  info.classList.toggle('warn',!!issues?.length);
+  approve.title=reason;
   try{
    const file=await manager.reference(v.path);
    if(!file)throw Error();
@@ -47,6 +52,9 @@ export function assetVersions(parent,asset,manager,save,render,toast,story={}){
   }catch{if(v.uid===select.value)info.textContent=v.path+' · 请检查目录授权和文件是否存在'}
  }
  select.onchange=preview;
- approve.onclick=()=>{asset.selected=select.value;save();display(asset.selected);toast('已设为当前定版，旧版本已保留')};
+ approve.onclick=()=>{
+  const r=project?.prints?.find(t=>t.version===select.value);
+  if(r&&outputIssues(project,r).length&&!confirm('当前取景来源已变化，仍要定版这张旧图？'))return;
+  asset.selected=select.value;save();display(asset.selected);toast('已设为当前定版，旧版本已保留')};
  display(asset.selected||list.at(-1).uid)
 }

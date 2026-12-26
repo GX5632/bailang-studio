@@ -1,5 +1,5 @@
-import {chapter,partGroups} from './episodes.js';
-import {identifyPart} from './cuts.js';
+import {chapter} from './episodes.js';
+import {inheritParts} from './part-match.js';
 export const example='第 1 场  普通教室  内  黄昏\n人物：林夏、周屿\n道具：书包、信封\n\n△ 下课铃响，林夏把一封信塞进书包。\n周屿：你明天还来吗？\n林夏（低声）：也许吧。\n△ 她拉上拉链，望向窗外。\n\n第 2 场  学校走廊  内  傍晚\n人物：林夏、周屿\n\n△ 林夏背着书包停在楼梯口。\n周屿：等等，你的信。\n\n第 3 场  现代街道  外  夜\n人物：林夏\n道具：信封\n\n△ 林夏沿街走远，手里攥着信封。';
 export const list=s=>[...new Set(s.split(/[、,，;；｜|/]+/u).map(v=>v.trim()).filter(Boolean))];
 const heading=/^(?:第\s*[零一二三四五六七八九十百千万\d]+\s*[场幕]|场景?\s*[：:]\s*|场[次景]\s*[\d一二三四五六七八九十]+|(?:场景?|SC(?:ENE)?\.?)\s*\d+|\d+[-–.]\d+(?=\s|[\u4e00-\u9fff])|\d+[.、:：）)](?=\s|[\u4e00-\u9fff])|\d+(?=\s|[内外])|(?:INT|EXT|INT\/EXT)\.?\s+|[内外][.．、]\s*)/i;
@@ -57,31 +57,18 @@ export function breakdown(text,old=[],parsed=''){
   start('未分场',0);
   for(const line of lines.map(s=>s.trim()).filter(Boolean))addLine(line)
  }
- const groups=partGroups({parsed:text,parts:scenes}),before=partGroups({parsed,parts:old});
  const actors=new Set();
  for(const s of scenes){
   if(!castListed.has(s))for(const l of s.lines){const name=dialogue(l);if(name)s.people.push(name)}
   for(const n of s.people)actors.add(n)
  }
- const used=new Set();
  for(const s of scenes){
   const text=s.lines.join('\n');
   s.people=[...new Set(castListed.has(s)?s.people:[...s.people,...[...actors].filter(n=>text.includes(n))])];
   const action=s.lines.filter(line=>!dialogue(line)).join('\n');
   s.props=[...new Set(propsListed.has(s)?s.props:[...s.props,...props.filter(n=>action.includes(n))])];
-  const group=groups[scenes.indexOf(s)],peers=old.filter((o,i)=>before[i]===group);
-  const exact=peers.filter(o=>o.head===s.head&&!used.has(o));
-  const byPlace=peers.filter(o=>o.place===s.place&&!used.has(o));
-  const prior=exact.length===1?exact[0]:byPlace.length===1&&scenes.filter((p,i)=>groups[i]===group&&p.place===s.place).length===1?byPlace[0]:null;
-  identifyPart(s,prior);
-  if(prior){
-   used.add(prior);s.link=prior.link;
-   for(const k of ['place','space','when','people','props'])if(prior.edited?.includes(k))s[k]=prior[k];
-   s.edited=prior.edited||[];
-   s.bindings=prior.bindings.filter(b=>s[b.type].includes(b.name))
-  }
  }
- return scenes
+ return inheritParts(scenes,text,{parsed,parts:old})
 }
 export function readStory(story){
  function valid(test){if(!test)throw Error('剧本数据无效')}

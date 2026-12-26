@@ -54,6 +54,7 @@ export function siteControl(p,scene,{get,persist,render,toast}){
    if(sets.some(a=>a.site===p.site&&a.title===name))throw Error('同一地点已有这个版本名');
    const ids=[...freeze.querySelectorAll(':checked')].map(x=>x.value);
    const set=fixedSet(scene,name,ids);
+   if(!used||used.site!==p.site)delete set.parent;
    const copy=structuredClone(project);(copy.sets??=[]).push(set);identify(copy);
    const checked=decode(JSON.stringify(copy)).sets.at(-1);
    (project.sets??=[]).push(checked);persist();render();toast('已定版 · '+name+'，同地点新场可选用')

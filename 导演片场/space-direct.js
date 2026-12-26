@@ -50,7 +50,7 @@ function reachable(shell,blocks,cast,radius,from){
  }}
 }
 
-function direction(scene,a,objects,byId){
+export function direction(scene,a,objects,byId){
  const cue=scene.cues?.find(c=>c.actor===a.name);
  const snippets=[];
  for(const line of scene.lines){

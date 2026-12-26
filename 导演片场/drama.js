@@ -1,3 +1,4 @@
+import {outputIssues,saveOutput} from './output-source.js';
 import {prepareAtoms} from './atoms.js';
 import {logEvent,errorKind} from './diagnostics.js';
 import {versionAsset} from './registry.js';
@@ -328,19 +329,24 @@ function needsFolder(section){
   }catch(e){if(e.name!=='AbortError'){logEvent('存储','创建失败 · '+errorKind(e),true);throw Error(issue(e))}}
   finally{busy=false}
  }
- function savePlate(scene,file,source){
+ function savePlate(scene,file,source,receipt){
+  const original=get();
   return transaction(async()=>{
    if(restoring)await ready;
    if(needsFolder('media'))return;
-   const p=get();assignFolders(p);
+   const p=get();if(p!==original)return;
+   assignFolders(p);
    const folder=categories['场景']+(p.scenes.includes(scene)?'/'+scene.folder:'');
    await permission(link.root);
    const [path]=await importMedia(link.root,folder,[file]);
    let failed=false;
    if(source)try{await saveReference(link.root,path,source)}catch{failed=true}
-   if(scene.site)versionAsset(p,scene.site,path,file.name,source);
+   if(p!==get())return;
+   const version=scene.site&&versionAsset(p,scene.site,path,file.name,source);
+   if(receipt&&version&&!failed)saveOutput(p,receipt,path,version.uid);
    p.media=[...new Set([...(p.media||[]),path])];store();
    if(failed){toast('图片已写入，来源记录保存失败 · '+path);return}
+   if(receipt&&outputIssues(p,receipt).length)return toast('来源已变化，图片另存为待核对版本。未修改定版。');
    toast('已写入 '+path+' · Ctrl + S 保存素材索引')
   })
  }

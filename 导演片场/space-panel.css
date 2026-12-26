@@ -127,3 +127,42 @@
 #spaces #spaceMeet:hover{color:var(--gold)}
 #spaces .spaceResolved{display:block;color:#a7d7c3;margin:9px 0 1px}
 #spaces #spacePlay{width:78px;color:#ffd26b}
+#pre #linkBox #reviseSite{margin:8px 5px 0 0;color:#ffda82;border:1px solid #665538;background:#332d23}
+#versionReview{width:min(1370px,96vw);height:min(890px,94dvh);max-width:none;max-height:none;padding:0;overflow:hidden;background:#191b20;color:#e8ebf2;border:1px solid #444953;border-radius:14px;--rim:#363a44;font-size:13px}
+#versionReview[open]{display:grid;grid-template-rows:58px minmax(0,1fr) 62px}
+#versionReview::backdrop{background:#080a10c9;backdrop-filter:blur(4px)}
+#versionReview header,#versionReview footer,#versionReview .revToolbar,#revCuts,#versionReview .revInputs,#versionReview .revPeer{display:flex;align-items:center;gap:10px}
+#versionReview header,#versionReview footer{position:static;grid-area:auto;flex-direction:row;padding:0 20px;background:#24272e;border:0}
+#versionReview header{border-bottom:1px solid var(--rim)}
+#versionReview footer{border-top:1px solid var(--rim)}
+#versionReview header span,#revClock,#revStatus,#versionReview p,#versionReview small,#revFrames figcaption{font-size:12px;color:#b2b8c6}
+#revStatus{overflow:auto;max-height:45px}
+#versionReview strong{font-size:15px}
+#versionReview .revBody{display:grid;grid-template-columns:286px minmax(0,1fr);min-height:0}
+#versionReview aside,#versionReview main{overflow:auto;min-height:0;padding:16px 19px;position:static;display:block;grid-area:auto}
+#versionReview aside{background:#21242b;border-right:1px solid var(--rim)}
+#versionReview main{display:grid;grid-template-rows:auto minmax(118px,1.25fr) auto auto minmax(96px,1fr);gap:10px}
+#versionReview h3{font-size:13px;margin:10px 0}
+#versionReview h3:first-child{margin-top:0}
+#versionReview p{margin:7px 0 10px;line-height:1.65}
+#versionReview label{display:block;flex:1;min-width:0;font-size:12px;color:#b5bbc7;margin:6px 0}
+#versionReview select,#versionReview input:not([type=range],[type=checkbox]){display:block;box-sizing:border-box;width:100%;min-width:0;height:32px;color:#f0f3fa;background:#2b3039;border:1px solid #414857;border-radius:6px;padding:0 7px;margin-top:5px}
+#versionReview input[type=checkbox]{accent-color:var(--gold);vertical-align:middle}
+#versionReview .revToggle{color:#f0d38c;border-bottom:1px solid var(--rim);padding:6px 0 12px}
+#versionReview .revPeer{border-radius:7px;padding:6px 8px;border:1px solid transparent}
+#versionReview .revPeer.active{border-color:#766141;background:#393328}
+#versionReview .revPeer button{flex:1;min-width:0;display:block;background:none;text-align:left;padding:0;height:auto;font-size:13px;line-height:1.5}
+#versionReview .revPeer small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#revFrames{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#revFrames figure{display:grid;grid-template-rows:auto minmax(0,1fr);margin:0;min-height:0;min-width:0;background:#14161b;border-radius:8px;overflow:hidden}
+#revFrames figcaption{padding:7px 12px;background:#292c33}
+#revFrames canvas{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+#revTime{flex:1;accent-color:var(--gold);background:#4b505c;height:4px;border-radius:2px;cursor:pointer}
+#revCuts{overflow:auto;padding-bottom:4px;gap:6px}
+#versionReview button[aria-pressed=true]{background:#463b28;color:#ffd67d}
+#versionReview .check,#pre #assetInfo.warn{color:#ffb68c}
+#revisionReport{overflow:auto;border-top:1px solid var(--rim);padding:8px 10px 6px 0}
+#revisionReport button{display:block;width:100%;text-align:left;margin:4px 0;white-space:normal;height:auto;padding:8px 10px}
+#revisionReport .revisionLine{padding:7px 10px;border-bottom:1px solid var(--rim);line-height:1.6;font-size:12px;overflow-wrap:anywhere}
+#revisionReport .revisionLine span{display:block;color:#bbc2ce;white-space:pre-line}
+@media(max-height:760px){#versionReview .revBody{grid-template-columns:255px minmax(0,1fr)}#versionReview main{gap:5px;padding:10px}#versionReview[open]{grid-template-rows:46px minmax(0,1fr) 50px}}

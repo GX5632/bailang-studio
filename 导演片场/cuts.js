@@ -18,7 +18,8 @@ export function identifyPart(part,prior){
 }
 // Editing an old project opts into the new fields. Opening it alone is read-only.
 export function identify(project){
- project.version=project.version>=14||project.sets||project.story?.parts.some(p=>p.siteAs||p.relay)||
+ project.version=project.version>=15||project.setUndo||project.prints||project.sets?.some(t=>t.parent)?15:
+  project.version>=14||project.sets||project.story?.parts.some(p=>p.siteAs||p.relay)||
   project.scenes.some(s=>Object.values(s.items).some(o=>o.look||o.states||o.flipped||o.clearTop))?14:
   project.version>=13||project.scenes.some(s=>s.takeFrom||s.rehearsal)?13:
   project.version>=12||project.scenes.some(s=>s.shell||Object.values(s.items).some(o=>o.kind==='atom'))?12:11;
