@@ -1,3 +1,4 @@
+import {readPrints} from './output-source.js';
 import {scaleDefaults} from './scale.js';
 import {populate} from './atlas.js';
 import {kinds} from './registry.js';
@@ -168,7 +169,7 @@ function readSet(p,r){
 // Reconstruct only known fields. UI names are constrained before they reach templates.
 export function decode(text){
  const p=JSON.parse(text);
- check(p?.format==='bailang-stage'&&[1,2,3,4,5,6,7,8,9,10,11,12,13,14].includes(p.version)&&validName(p.name)&&Array.isArray(p.scenes)&&p.scenes.length>0);
+ check(p?.format==='bailang-stage'&&[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].includes(p.version)&&validName(p.name)&&Array.isArray(p.scenes)&&p.scenes.length>0);
  const result=createProject(p.name);if(p.version>=3)result.version=p.version;result.active=index(p.active,p.scenes.length);
  result.scenes=p.scenes.map((r,i)=>{
   const id=p.version===1?index(r.location,3):locationOf(r.template);
@@ -218,8 +219,30 @@ export function decode(text){
  });
  if(p.sets!==undefined){
   check(p.version>=14&&Array.isArray(p.sets));
-  result.sets=p.sets.map(r=>readSet(p,r))
+  const prior=new Map();
+  result.sets=p.sets.map(r=>{
+   const set=readSet(p,r);
+   if(r.parent!==undefined){
+    check(p.version>=15&&prior.has(r.parent)&&prior.get(r.parent).site===r.site);
+    set.parent=r.parent
+   }
+   prior.set(r.uid,set);return set
+  })
  }
  if(p.version>=10)readPlanning(p,result,validName);
+ if(p.prints!==undefined){check(p.version>=15);result.prints=readPrints(p.prints)}
+ if(p.setUndo!==undefined){
+  const {set,entries}=p.setUndo;
+  check(p.version>=15&&result.sets?.some(v=>v.uid===set)&&Array.isArray(entries)&&entries.length>0);
+  // Validate snapshots as independent stages. Only allow a single history
+  // level, never deserialize arbitrary documents or untrusted field patches.
+  const scenes=decode(JSON.stringify({format:p.format,version:15,name:p.name,active:0,registry:p.registry,sets:p.sets,
+    scenes:entries.map(e=>e.before)})).scenes;
+  result.setUndo={set,entries:entries.map(({after,part},i)=>{
+   check(typeof after==='string'&&/^[0-9a-z]{1,8}(\.[0-9a-z]{1,8}){2}$/.test(after));
+   check(typeof part==='string'&&/^[\w-]{1,80}$/.test(part)&&scenes[i].site===result.sets.find(v=>v.uid===set).site);
+   return {after,part,before:scenes[i]}
+  })}
+ }
  return result
 }

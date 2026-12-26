@@ -1,3 +1,5 @@
+import {openVersions} from './set-revision-panel.js';
+import {outputSource,saveOutput} from './output-source.js';
 import {openSpaces} from './space-panel.js';
 import {openReflow} from './space-reflow-panel.js';
 import {revisionPending} from './space-record.js';
@@ -11,7 +13,7 @@ import {tag} from './registry.js';
 import {assetVersions} from './versions.js';
 import {exportBoards} from './delivery.js';
 import {numbered,partText} from './direction.js';
-import {identifyPart} from './cuts.js';
+import {inheritParts,revisionWarnings} from './part-match.js';
 import {setsPage} from './sets.js';
 import {plateSource} from './plate-source.js';
 import {timeLight} from './staging.js';
@@ -169,6 +171,10 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
    }
    stageDrafts(s,p,aspect(story().brief?.ratio))
   }
+  if(!fresh&&s.rehearsal&&s.rehearsal.part!==p.uid){
+   if(!confirm('这座片场曾属于另一场戏。将保留原动作和机位，改为对应当前场次。确认关联？'))return;
+   s.rehearsal.part=p.uid
+  }
   delete p.drafts;s.uid??=uid();p.link=s.uid;p.bindings=[];
   if(fresh)append(s);
   followSet(s,0);persist();render();
@@ -194,7 +200,7 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   if(s)return '<div class="setThumb"><canvas id="linkedFrame" aria-label="当前片场首镜"></canvas><div><b>'+esc(s.name)+'</b><small>'+s.shots.length+' 镜 · '+(raw===cutLength(s)?raw+' 秒':'剪辑 '+cutLength(s)+' 秒<br>表演 '+raw+' 秒')+'</small></div></div>'+
    (s.takeFrom?'<small class="fitHint">'+(s.takeFrom.item?'仅「'+esc(s.takeFrom.item.name)+'」':'')+'续自 '+esc(s.takeFrom.name)+' · '+(s.takeFrom.edge==='start'?'开场':'收场')+' '+s.takeFrom.time+' 秒 · 独立副本</small>':'')+
    '<div id="takeProps">'+propSummary(p,s)+'</div><div class="preLine">'+btn('editBoard','编排分镜','film')+btn('editStage','进入片场','right','primary')+'</div>'+
-   (s.shell||s.template==='hall'?btn('reflowStage',revisionPending(p,s)?'动作有修改 · 局部重排':'局部重排','edit'):'')+btn('detach','解除关联','','subtle');
+   (s.shell||s.template==='hall'?btn('reflowStage',revisionPending(p,s)?'动作有修改 · 局部重排':'局部重排','edit'):'')+btn('reviseSite','跨集改戏','edit')+btn('detach','解除关联','','subtle');
   const match=sceneMatch(p.place),loc=locationOf(p.suggested)>=0?locationOf(p.suggested):match.index,free=get().scenes.map((s,i)=>({s,i})).filter(({s})=>!s.uid||!parts().some(a=>a.link===s.uid));
   const likely=free.find(({s})=>s.name===p.place)||(match.kind==='exact'&&free.find(({s})=>s.location===loc));
   const same=parts().filter(q=>q!==p&&q.site&&q.site===p.site&&linked(q));
@@ -227,6 +233,12 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
     openReflow({get,p,preview:previewSpace,apply(next){
      replaceSet(s,next);enter(next,next.at);toast('已重排本场 · 可在片场撤销')
     }}).catch(e=>toast(e.message))
+   };
+   $('reviseSite').onclick=()=>{
+    persist();
+    try{openVersions({get,part:p,preview:previewSpace,apply(next,message){
+     applySpaces(next,true);lastBuild=null;previous=next;render();toast(message)
+    }})}catch(e){toast(e.message)}
    };
    $('detach').onclick=()=>{identify(get());detachPart(p,s);persist();render();toast('已保留分镜草稿和原片场')};return
   }
@@ -371,7 +383,7 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
      const edit=document.createElement('textarea');edit.className='revision';edit.value=p.info.body;edit.maxLength=60000;
      box.replaceChildren(edit);edit.focus();$('reviseBody').textContent='完成修改';
      const finish=()=>{if(edit.value.trim()){p.info.body=edit.value;persist()}box.textContent=p.info.body;render()};
-     edit.oninput=()=>{if(edit.value.trim()){p.info.body=edit.value;clearTimeout(timer);timer=setTimeout(persist,220)}};
+     edit.oninput=()=>{if(edit.value.trim()){p.edited=[...new Set([...(p.edited||[]),'body'])];p.info.body=edit.value;clearTimeout(timer);timer=setTimeout(persist,220)}};
      edit.onblur=persist;$('reviseBody').onclick=finish;
      toast('仅修改拍摄正文，原稿与分镜保持原样')
     };
@@ -408,13 +420,13 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
    finally{e.target.value=''}
   };
   $('pipeline').onclick=()=>{
-   const original=data.source;
+   const original=buildStamp(get());
    breakdownDialog(data,result=>{
-    if(!source.isConnected||data.source!==original)throw Error('原稿已变化，请按当前原稿重新拆解');
+    if(!source.isConnected||buildStamp(get())!==original)throw Error('原稿已变化，请按当前原稿重新拆解');
     const next=mergeBreakdown(result,data);
-    const lost=count()-next.parts.filter(s=>linked(s)).length;
+    const warning=revisionWarnings(data,next.parts);
     const drafts=parts().reduce((a,p)=>a+(p.drafts?.length||0),0);
-    if((lost>0||drafts)&&!confirm('采用后将更新 '+drafts+' 个原分镜草稿，'+lost+' 个无法匹配的旧关联将解除。已有片场和机位均保留。继续？'))return false;
+    if((warning||drafts)&&!confirm((drafts?'将更新 '+drafts+' 个未关联的分镜草稿。\n':'')+(warning||'采用本次拆解？')))return false;
     const candidate=structuredClone({...get(),story:next});identify(candidate);decode(JSON.stringify(candidate));
     get().story=next;identify(get());index=Math.max(0,partGroups(next).indexOf(selected));shot=0;standalone=null;mode='review';asset='';search='';persist();render();
     toast('已完成 '+next.parts.length+' 场 · 分镜与资产已同步')
@@ -423,21 +435,12 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   $('aiParse').onclick=()=>{
    if(!source.value.trim())return toast('请先输入剧本');
    const all=source.value.split(/\r?\n/),positions=all.flatMap((l,i)=>l.trim()?[i]:[]),lines=positions.map(i=>all[i].trim());
-   const groups=partGroups(data),list=episodes(source.value);
+   const original=buildStamp(get());
    advise('parse',numbered(lines),{lines},rows=>{
-    const used=new Set();
-    const next=rows.map((r,i)=>{
-     const offset=positions[r.start],ep=list.findLastIndex(e=>e.line<=offset);
-     const peers=parts().filter((p,j)=>groups[j]===Math.max(0,ep)&&p.place===r.place&&!used.has(p));
-     const old=peers.length===1?peers[0]:peers.find(p=>p.start===offset);
-     if(old)used.add(old);
-     const p={head:r.lines[0],place:r.place,when:r.when,space:r.space,people:r.people,props:r.props,start:offset,
-      lines:r.lines,link:old?.link||'',bindings:[],suggested:r.template};
-     if(old?.edited){p.edited=old.edited;for(const k of ['place','people','props','space','when'])if(p.edited.includes(k))p[k]=old[k]}
-     p.bindings=(old?.bindings||[]).filter(b=>p[b.type].includes(b.name));
-     identifyPart(p,old);return p
-    });
-    return applyParts(next)
+    if(!source.isConnected||buildStamp(get())!==original)throw Error('剧目已变化，未采用过期的分场结果');
+    const next=rows.map(r=>({head:r.lines[0],place:r.place,when:r.when,space:r.space,people:r.people,props:r.props,
+      start:positions[r.start],lines:r.lines,link:'',bindings:[],suggested:r.template}));
+    return applyParts(inheritParts(next,source.value,data))
    })
   };
   $('parseScript').onclick=()=>applyParts(breakdown(source.value,parts(),data.parsed));
@@ -445,9 +448,11 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
    if(!next.length)return toast('请先输入剧本');
    const lostDrafts=parts().filter(p=>p.drafts?.length&&!next.some(q=>q.uid===p.uid));
    if(lostDrafts.length&&!confirm('以下未关联分镜将失去来源并移除，请先保存副本。继续拆解？\n'+lostDrafts.map(p=>p.place+' · '+p.drafts.length+' 镜').join('\n')))return;
-   const loss=count()-next.filter(s=>linked(s)).length;
-   if(loss>0&&!confirm('有 '+loss+' 个旧关联无法匹配。继续将解除这些关联，片场和分镜会保留。'))return;
-   if(data.report&&!confirm('仅分场会清除这次的拍摄正文与复核意见。仍要分场？'))return false;
+   const warning=revisionWarnings(data,next);
+   if(warning&&!confirm(warning))return false;
+   if(data.report&&!confirm('仅分场会清除整剧复核意见，变化场次的拍摄正文需要重做。仍要分场？'))return false;
+   const candidate=structuredClone({...get(),story:{...data,parts:next,parsed:data.source}});
+   identify(candidate);decode(JSON.stringify(candidate));
    const keep=p?.uid?next.findIndex(q=>q.uid===p.uid):-1;
    delete data.report;data.parts=next;data.parsed=data.source;get().story=data;index=Math.max(0,selected>=0?partGroups(data).indexOf(selected):keep);shot=0;mode='review';persist();render();
    toast(next[0].head==='未分场'?'未找到场景标题，已将全文保留为一场':'拆解完成 · '+next.length+' 场')
@@ -493,7 +498,7 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   draw();
   if(fromSet&&s.site){
    const box=document.createElement('div');root.querySelector('.setList').append(box);
-   assetVersions(box,get().registry?.find(r=>r.uid===s.site),manager,persist,render,toast,story())
+   assetVersions(box,get().registry?.find(r=>r.uid===s.site),manager,persist,render,toast,story(),get())
   }
   $('plateShot').onchange=e=>{plateShot=+e.target.value;draw()};
   $('plateRatio').onchange=e=>{ratio=e.target.value;draw()};
@@ -511,9 +516,10 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
    const name=s.name.replace(/[\\/:*?"<>|]/g,'_')+'_场景_CAM'+n(plateShot)+'.png';
    if(fromSet)identify(p);
    const meta=plateSource(p,s,plateShot,'white',canvas);
+   const receipt=fromSet&&outputSource(p,'场景图',[s],s.shots[plateShot].uid,'white',canvas.width,canvas.height);
    referenceImage(canvas,name,(file,generation)=>{
     if(p!==get())return;
-    manager.savePlate(s,file,{...meta,generation})
+    manager.savePlate(s,file,{...meta,generation},receipt?{...receipt,model:generation.model}:null)
    },'',{...story().brief,ratio})
   };
   $('downloadPlate').onclick=()=>output(s,plateShot,true,plateMode,ratios[ratio],false);
@@ -523,12 +529,16 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   const canvas=document.createElement('canvas'),p=get();
   plate(s,i,canvas,1920,mode,aspect,clean,clean?0:s.shots[i].inSec||0);
   const name=s.name.replace(/[\\/:*?"<>|]/g,'_')+'_'+(clean?'空镜':'分镜')+'_CAM'+n(i)+(mode==='white'?'_白模':'')+'.png';
-  if(store&&get().scenes.includes(s))identify(p);
+  const tracked=get().scenes.includes(s);
+  if(tracked)identify(p);
+  const receipt=tracked&&outputSource(p,clean?'空镜':'分镜',[s],s.shots[i].uid,mode,canvas.width,canvas.height);
   const meta=store?plateSource(p,s,i,mode,canvas):null;
   canvas.toBlob(blob=>{
    if(!blob)return toast('出图失败，请重试');
-   if(store){if(p===get())manager.savePlate(s,new File([blob],name,{type:'image/png'}),meta);return}
-   const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+   if(store){if(p===get())manager.savePlate(s,new File([blob],name,{type:'image/png'}),meta,receipt);return}
+   const a=document.createElement('a');a.download=receipt?name.slice(0,-4)+'_'+receipt.uid.slice(0,8)+'.png':name;
+   a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+   if(receipt&&p===get()){saveOutput(p,receipt,a.download);persist()}
   })
  }
  function media(nav){
@@ -595,7 +605,7 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   if(asset){
    if(!get().registry)identify(get());
    const row=get().registry.find(r=>tag(r.kind,r.name)===tag(assetType,asset));
-   assetVersions(root.querySelector('.preRight'),row,manager,persist,render,toast,story())
+   assetVersions(root.querySelector('.preRight'),row,manager,persist,render,toast,story(),get())
   }
   for(const b of root.querySelectorAll('[data-asset]'))b.onclick=()=>{asset=names[+b.dataset.asset];render()};
   $('assetSearch').oninput=e=>{if(e.isComposing)return;search=e.target.value;render();$('assetSearch').focus()};

@@ -1,3 +1,4 @@
+import {outputSource,saveOutput} from './output-source.js';
 import {dimensions,aspects} from './format.js';
 import {Output,Mp4OutputFormat,BufferTarget,CanvasSource,canEncodeVideo} from 'mediabunny';
 import {cutAt,cutLength,orderOf,takeLength,cutStart} from './cuts.js';
@@ -23,7 +24,7 @@ export function exportBoards(p){
  const field=v=>{const s=String(v??'');return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};
  download(new Blob(['\ufeff'+rows.map(r=>r.map(field).join(',')).join('\r\n')],{type:'text/csv'}),p.name+'_分镜表.csv')
 }
-export function deliver(p,current,view,restore,shot){
+export function deliver(p,current,view,restore,shot,save){
  const modal=document.createElement('dialog');modal.id='delivery';modal.className='aiDialog';
  const linked=(p.story?.parts||[]).map(a=>p.scenes.find(s=>s.uid&&s.uid===a.link)).filter(Boolean);
  const missing=(p.story?.parts.length||0)-linked.length;
@@ -55,6 +56,7 @@ export function deliver(p,current,view,restore,shot){
   const board=document.createElement('canvas');board.width=width;board.height=height;
   const duration=total(),count=Math.ceil(duration*fps-1e-6),queue=timeline();
   if(duration*bitrate/8>360000000){$('encodeMessage').textContent='导出预计超过 360 MB，请分场导出或降低分辨率。';return}
+  const record=outputSource(p,'预演',queue.map(v=>v.s),scope()==='one'?current.shots[shot].uid:'',$('videoLook').value,width,height,fps,scope());
   busy=true;stop=false;
   const lock=[...modal.querySelectorAll('select,#closeDelivery,#encode')];lock.forEach(o=>o.disabled=true);
   $('abortEncoding').hidden=$('encoding').hidden=false;
@@ -90,7 +92,10 @@ export function deliver(p,current,view,restore,shot){
    $('encodeMessage').textContent=width+' × '+height+' · '+fps+' fps · '+codec.toUpperCase()+' · '+(file.size/1048576).toFixed(2)+' MB';
    $('saveMovie').hidden=$('rendered').hidden=false;
    $('rendered').src=url=URL.createObjectURL(file);
-   $('saveMovie').onclick=()=>download(file,p.name+'_'+scope()+'_预演.mp4')
+   $('saveMovie').onclick=()=>{
+    const name=p.name+'_'+record.scope+'_预演_'+record.uid.slice(0,8)+'.mp4';
+    saveOutput(p,record,name);save();download(file,name)
+   }
   }catch(e){if(output)await output.cancel().catch(()=>{});$('encodeMessage').textContent=e.message}
   finally{busy=false;lock.forEach(o=>o.disabled=false);$('abortEncoding').hidden=$('encoding').hidden=true;view.update(current,true);restore()}
  }

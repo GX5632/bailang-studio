@@ -110,8 +110,9 @@ try {
   const {reflowCase,reflowData}=await import('./check-reflow.mjs');
   const {additionCase,additionData}=await import('./check-additions.mjs');
   const {framingCase,framingData}=await import('./check-framing.mjs');
-  if(!web){interactionData();reflowData();additionData();framingData()}
-  for(const [account,run] of [['走廊试排',passageCase],['物件试排',interactionCase],['局部重排',reflowCase],['补入回归',additionCase],['剪辑构图',framingCase]]){
+  const {versionCase,versionData}=await import('./check-versions.mjs');
+  if(!web){interactionData();reflowData();additionData();framingData();versionData()}
+  for(const [account,run] of [['走廊试排',passageCase],['物件试排',interactionCase],['局部重排',reflowCase],['补入回归',additionCase],['剪辑构图',framingCase],['跨集改戏',versionCase]]){
    if(web){
     await click('[data-page=script]');await click('#openSpace');await page.waitForSelector('#mySpace output:text("空间里"), #spaceRows button');
     await click('#leaveSpace');await click('button[type=button]');

@@ -1,18 +1,16 @@
-import {partGroups} from './episodes.js';
+import {matchParts,intactEpisodes} from './part-match.js';
 import {identifyPart} from './cuts.js';
 import {esc} from './desk.js';
 export function mergeBreakdown(result,old){
  if(old.writerNotes!==undefined)result.writerNotes=old.writerNotes;
  if(old.previousSource!==undefined)result.previousSource=old.previousSource;
- const used=new Set(),groups=partGroups(result),before=partGroups(old);
+ const pairs=matchParts(result,old);
  for(const part of result.parts){
-  const group=groups[result.parts.indexOf(part)],peers=old.parts.filter((p,i)=>before[i]===group&&p.place===part.place&&!used.has(p));
-  const previous=peers.find(p=>p.lines.join('\n')===part.lines.join('\n'))||
-    (peers.length===1&&result.parts.filter((t,i)=>groups[i]===group&&t.place===part.place).length===1?peers[0]:peers.find(p=>p.start===part.start&&p.head===part.head));
+  const previous=pairs.get(part);
   if(!previous)continue;
-  used.add(previous);
   if(previous.edited){
    part.edited=[...previous.edited];
+   if(previous.edited.includes('body')&&previous.info?.body)part.info.body=previous.info.body;
    for(const k of ['people','props','space','place','when'])if(previous.edited.includes(k))part[k]=previous[k]
   }
   const from=part.lineIds.slice(),drafts=part.drafts;
@@ -28,6 +26,7 @@ export function mergeBreakdown(result,old){
    }
   }
  }
+ result.parts=intactEpisodes(result,old);
  return result
 }
 export function directorNotes(p,report){

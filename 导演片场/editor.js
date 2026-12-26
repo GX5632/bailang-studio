@@ -569,7 +569,7 @@ function cinema(auto,single=false){
  const start=!single?cutStart(d,d.at)+clamp(timeline.time-shotStart(d)-(current().inSec||0),0,takeLength(current())-.0001):timeline.time;
  showFrame(auto?rangeStart:start);if(auto)play()
 }
-$('deliver').onclick=()=>{pause();deliver(project,d,view,redrawCinema,onlyShot??cutAt(d,offset).i)};
+$('deliver').onclick=()=>{pause();identify(project);deliver(project,d,view,redrawCinema,onlyShot??cutAt(d,offset).i,save)};
 $('play').onclick=()=>cinema(true);$('large').onclick=()=>cinema(false);
 $('inspectView').onclick=()=>cameraReport({scene:d,view,timeline,ratio:aspect(project.story?.brief?.ratio),displayName,film,toast});
 $('exit').onclick=()=>$('cinema').close();$('cinema').onclose=()=>{pause();view.resetActors();stage();film()};
@@ -661,7 +661,17 @@ frame.onwheel=e=>{
 };
 pre=preproduction({
  get:()=>project,save,toast,append:appendScene,manager,
- applySpaces(next){
+ applySpaces(next,revision=false){
+  if(revision){
+   const rows=next.setUndo?.entries||project.setUndo?.entries||[];
+   for(const {before} of rows){
+    const i=project.scenes.findIndex(t=>t.uid===before.uid);
+    if(i<0)continue;
+    const [past,future]=histories[i];
+    past.push({before:JSON.stringify(project.scenes[i]),time:i===project.active?timeline.time:0});
+    if(past.length>60)past.shift();future.length=0
+   }
+  }
   for(let i=project.scenes.length;i<next.scenes.length;i++)histories.push([[],[]]);
   histories.length=next.scenes.length;
   project=next;switchScene(project.active)
