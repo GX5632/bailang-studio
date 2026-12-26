@@ -164,6 +164,15 @@ function populate(s,scene,base,byId,notes,slots){
    break
   }
  }
+ if(base&&scene.doubles)for(const [name,row] of scene.doubles){
+  const visible=Object.values(s.items).filter(o=>!o.hide);
+  if(visible.some(o=>o.name===name||lookup(o)?.aliases?.includes(name)))continue;
+  const prop=mount({row},visible,lookup,slots,'standin:'+name);
+  if(!prop){notes.push(name+' · 替身缺少可用台面');continue}
+  prop.name=name;put(prop);
+  const i=notes.indexOf('未匹配 · '+name);if(i>=0)notes.splice(i,1);
+  notes.push(name+' · 白模替身为'+row.name+'，位置和外观待核对')
+ }
 }
 export function generateSite(plan,site){
  const {byId,project}=plan;

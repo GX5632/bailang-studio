@@ -1,5 +1,6 @@
 import {scaleDefaults} from './scale.js';
-import {itemsAt} from './motion.js';
+import {itemsAt,round,sample} from './motion.js';
+import {insertFrame,lastTime} from './camera-motion.js';
 import {quickCompose,quickSizes} from './composition.js';
 import {known,unitNames} from './atlas.js';
 const actor=o=>o.kind==='a'||o.kind==='b';
@@ -52,6 +53,7 @@ export function stageDrafts(s,part,ratio=16/9,cast=false,resolve){
  const seed=Object.fromEntries(['x','y','z','yaw','tilt','mm'].map(k=>[k,source[k]]));
  s.shots=part.drafts.map(c=>{
   let pose=seed;
+  const start=t;
   const objects=Object.values(itemsAt(s,t)).filter(o=>!o.hide&&o.kind!=='lamp');
   t=Number((t+c.sec).toFixed(2));
   const actors=objects.filter(o=>['a','b'].includes(o.kind));
@@ -60,8 +62,32 @@ export function stageDrafts(s,part,ratio=16/9,cast=false,resolve){
   // An unknown actor must never be silently mapped to a different performer.
   if(size>=0&&subject){
    try{pose=quickCompose(seed,[subject],size,actors.find(o=>o!==subject),s.location,c.mm,ratio)}catch{pose=seed}
+  }else if(resolve&&actors.length&&!matched.length){
+   // A missing insert cannot use a telephoto lens on the empty centre of a wide shot.
+   // Keep its intended subject in the draft. Use the ensemble until the prop is supplied.
+   try{
+    pose=quickCompose(seed,actors,size===0?0:1,null,s.location,Math.min(32,c.mm),ratio);
+    if(c.target!=='空间')c.note=[c.note,'主体待核对，暂用人物全景'].filter(Boolean).join('　');
+    c.mm=pose.mm
+   }catch{pose=seed}
   }
-  return {...pose,...c}
+  const shot={...pose,...c};
+  if(resolve&&subject&&actor(subject)&&!shot.frames&&!shot.follow){
+   const person=Object.values(s.items).find(o=>!o.hide&&actor(o)&&o.name===subject.name);
+   if(person?.keys?.length){
+    const times=person.keys.filter(k=>k.time>start&&k.time<t-.01).map(k=>round(k.time-start));
+    times.push(lastTime(shot));
+    const aims=times.map(time=>({time,p:sample(person,start+time)}));
+    if(aims.some(({p})=>Math.hypot(p.x-subject.x,p.z-subject.z)>.15)){
+     for(const {time,p} of aims){
+      const frame=insertFrame(shot,time),dx=shot.x-p.x,dz=shot.z-p.z;
+      frame.yaw=round(Math.atan2(dx,dz)*180/Math.PI);
+      frame.tilt=round(Math.max(-89,Math.min(89,Math.atan2(p.y+subject.size*(size<2?.9:1.39)-shot.y,Math.hypot(dx,dz))*180/Math.PI)))
+     }
+    }
+   }
+  }
+  return shot
  });
  s.at=0;s.sel='cam';delete s.cut;delete part.drafts
 }

@@ -461,6 +461,12 @@ body:not(.folded){--shot-h:clamp(45px,calc(var(--timeline-height) * .24),96px);-
 #cameraReport::backdrop{background:#080a10ad}
 #cameraReport header{display:flex;align-items:center;gap:14px;padding:0;background:none;border:0;height:auto}
 #cameraReport h2{margin:0;font-size:18px}
+#cameraReport .sceneChecks{display:grid;gap:5px;margin:12px 0;max-height:50vh;overflow:auto}
+#cameraReport .sceneChecks label{display:flex;align-items:center;gap:10px;padding:9px;background:#2c3038;border-radius:5px;cursor:pointer}
+#cameraReport .sceneChecks input{width:16px;height:16px;accent-color:#fbd371}
+#cameraReport .sceneChecks label:has(:disabled){color:#dfb87b;cursor:default}
+#cameraReport .sceneChecks label:has(:checked){color:#fbd371;background:#403b2d}
+#cameraReport header select[hidden]{display:none}
 #cameraReport select{margin-right:auto;width:200px}
 #cameraReport p,#cameraReport small{color:#a9b4c3;font-size:12px;line-height:1.7}
 .reportGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(234px,1fr));gap:12px;max-height:58vh;overflow:auto;margin:16px 0}

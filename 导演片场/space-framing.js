@@ -30,6 +30,7 @@ function subjects(s,c,p,rows){
  const items=Object.entries(s.items).filter(([,o])=>visible(o));
  const cast=items.filter(([,o])=>actor(o)).map(([id])=>id);
  const names=c.target?.trim();
+ if(cast.length&&(names==='空间'||names&&names===p.place))return {ids:cast,wide:true};
  if(!names){
   if(c.follow)return cast.includes(c.follow)?{ids:[c.follow]}:{error:'跟拍主体缺失'};
   if(/全景|远景|群像|双人/.test(c.framing||c.name))return cast.length?{ids:cast,wide:true}:{error:'全景未指定主体'};
@@ -138,6 +139,7 @@ function measure(cam,tick,ctx){
   }else r=humanFrame(cam,q,tick,ratio,wide,c);
   extent=Math.max(extent,r.extent);
   const fault=(type,by,weight)=>issues.push({type,id:q.a.id,name:q.a.name,by:by?.id,blocker:by?.name,weight});
+  if(ctx.s.shell&&!safePosition(ctx.s,cam,tick))fault('机位受阻',null,3);
   if(r.extent>1)fault('出画',null,Math.min(r.extent,5));
   if(r.blocker)fault('遮挡',r.blocker,2)
  }

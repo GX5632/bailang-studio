@@ -182,6 +182,8 @@ export function setup(canvas){
   else c.layers.disable(2)
  }
  const clay=[0xeeeeee,0xef915c,0x5b9fde,0x64bfaa,0xb98adb,0xe6bd59].map(color=>new T.MeshStandardMaterial({color,roughness:1,side:T.DoubleSide}));
+ // The reverse planes close the room only when viewed from inside it.
+ const reverseClay=clay[0].clone();reverseClay.side=T.FrontSide;
  function modelPass(mode,render){
   if(mode==='original')return render();
   const restore=[];
@@ -194,7 +196,8 @@ export function setup(canvas){
     if(!o.isMesh||o.layers.mask===2)return;
     const original=o.material;
     if(original.transparent)return;
-    o.material=mat;restore.push(()=>o.material=original)
+    o.material=shellData&&o.layers.isEnabled(2)&&o.geometry.type==='PlaneGeometry'?reverseClay:mat;
+    restore.push(()=>o.material=original)
    })
   }
   try{

@@ -174,6 +174,7 @@ export async function openSpaces({get,apply,preview}){
   const fixed=site.sets.length?'<label>布景来源<select data-option="set">'+opt('','重新布景',site.fixed?.uid||'')+site.sets.map(s=>opt(s.uid,s.title,site.fixed?.uid)).join('')+'</select></label>':'';
   const stops=!shell&&take?.s.template==='hall'&&!site.fixed?'<div class="spacePair"><label>公告栏位置<select data-option="bay">'+hall.bays.map((b,i)=>opt(i,b.label,source.bay??1)).join('')+'</select></label><label>栏前站位<select data-option="stop">'+[['board','公告栏前'],['door','教室门边'],['window','对面窗边']].map(([k,v])=>opt(k,v,source.stop||'board')).join('')+'</select></label></div>':'';
   const controls=site.fixed?'':`<div class="spacePair"><h4>空间方案</h4>${!site.template?'<button class="small" id="spaceAI">AI 深读此地点</button>':''}</div>
+    ${site.template&&!site.outside&&source.p.drafts?.length&&take?.s.template!=='hall'?'<p>预置实景仅保留站位。选择「按剧本装配」后可用 AI 深读编排分镜动作。</p>':''}
     ${site.preset>=0&&!site.outside?'<label>搭建方式<select data-option="mode">'+opt('1','预置实景',site.template?'1':'0')+opt('0','按剧本装配',site.template?'1':'0')+'</select></label>':''}
     ${site.template?'':`<div class="spacePair"><label>入口<select data-option="door">${opt('left','左后',site.door)+opt('right','右后',site.door)}</select></label>
     <label>空间余量<select data-option="extra">${[0,1,2,3].map(v=>opt(v,v?'＋'+v+' 米':'自动',site.extra)).join('')}</select></label></div>
