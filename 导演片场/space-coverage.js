@@ -44,18 +44,21 @@ function samples(cast,from,to){
  }
  return [...ticks].sort((a,b)=>a-b).map(time=>({time,poses:cast.map(a=>({a,...sample(a,time)}))}))
 }
-function hidden(cam,focus,target,poses,blocks){
- if(blocks.some(b=>b.o!==target&&b.blocks(cam,focus)))return true;
+export function blockerAt(cam,focus,target,poses,blocks){
+ const obstacle=blocks.find(b=>b.o!==target&&b.blocks(cam,focus));
+ if(obstacle)return obstacle.o;
  const ray=xy(cam,focus);
  for(const p of poses){
   if(p.a===target)continue;
   const v=xy(cam,p),u=Math.min(1,Math.max(0,dot(ray,v)/(dot(ray,ray)||1)));
-  if(cam.y+(focus.y-cam.y)*u>p.y+stature(p.a))continue;
-  if(Math.hypot(v.x-ray.x*u,v.z-ray.z*u)<breadth(p.a)/2+.035)return true
+  const height=cam.y+(focus.y-cam.y)*u;
+  if(height>p.y+(p.height??stature(p.a))||height<p.y)continue;
+  if(Math.hypot(v.x-ray.x*u,v.z-ray.z*u)<breadth(p.a)/2+.035)return p.a
  }
  return false
 }
-function gate(cam,p,ratio){
+const hidden=(...args)=>!!blockerAt(...args);
+export function gate(cam,p,ratio){
  const x=p.x-cam.x,z=p.z-cam.z,y=p.y-cam.y,phi=cam.tilt*rad,theta=cam.yaw*rad;
  const forward=-x*Math.sin(theta)-z*Math.cos(theta);
  const depth=forward*Math.cos(phi)+y*Math.sin(phi);
@@ -157,7 +160,7 @@ function passageMaster(cast,blocks,ratio,from,sec){
 }
 // Shared by inserts and moving props. Query in the object's local frame so
 // rotation, thin objects on a support and changes of model height are respected.
-export function objectFrame(cam,volume,pose,people,blocks,ratio){
+export function objectFrame(cam,volume,pose,people,blocks,ratio,onBlocker){
  const {o,w,d}=volume;
  const angle=pose.yaw*rad,sn=Math.sin(angle),cs=Math.cos(angle);
  const h=(volume.frameTop??volume.top)-o.y;
@@ -167,7 +170,8 @@ export function objectFrame(cam,volume,pose,people,blocks,ratio){
   const edge=gate(cam,p,ratio);
   extent=Math.max(extent,edge);
   if(edge>1)out++;
-  if(hidden(cam,p,o,people,blocks))lost++;
+  const blocker=blockerAt(cam,p,o,people,blocks);
+  if(blocker){lost++;onBlocker?.(blocker)}
   total++
  }
  return {extent,blocked:lost/total,cropped:out/total}

@@ -666,9 +666,9 @@ pre=preproduction({
   histories.length=next.scenes.length;
   project=next;switchScene(project.active)
  },
- previewSpace(s,i,canvas,ratio,t,paths,playing,bay){
-  const shot=i<0?{preview:'iso',...templateBounds(s),paths,bay}:cameraAt(s,t,i);
-  view.plate(s,t,shot,canvas,playing?720:1100,'original',i<0?1.55:ratio,d,timeline.time,false)
+ previewSpace(s,i,canvas,ratio,t,paths,playing,bay,inspectId){
+  const shot=i<0?{preview:'iso',...templateBounds(s),paths,bay}:cameraAt(s,t,i,true);
+  return view.plate(s,t,shot,canvas,playing?720:1100,'original',i<0?1.55:ratio,d,timeline.time,false,inspectId)
  },
  replaceSet(original,next){
   const index=project.scenes.indexOf(original);

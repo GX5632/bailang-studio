@@ -8,6 +8,7 @@ import {directSpace,accessibleMarks} from './space-direct.js';
 import {sample,round,shotStart} from './motion.js';
 import {breadth} from './scale.js';
 import {obstacle,pickupView} from './space-coverage.js';
+import {reviewCut,reviewOrder} from './space-framing.js';
 import {decode} from './project.js';
 
 const optics=['x','y','z','yaw','tilt','mm','frames','follow'];
@@ -40,12 +41,75 @@ function source(p,base,useBody){
 }
 function itemStatus(old,group,data){
  const entry=data?.[group].find(([id])=>id===old.uid);
- const reason=!data?'旧档未记录来源':!entry?'导演新增或原分镜':entry[1]!==stamp(old)?'已手调':'';
+ // A cut trim changes the interval we must solve, not camera authorship.
+ // Keep the trim in the output. Any optical or other authored change locks it.
+ const trimOnly=group==='shots'&&entry&&entry[1]===stamp({...old,inSec:undefined,outSec:undefined});
+ const reason=!data?'旧档未记录来源':!entry?'导演新增或原分镜':!trimOnly&&entry[1]!==stamp(old)?'已手调':'';
  return {uid:old.uid,old,reason,prior:entry?.[2],protected:!!data&&!!reason}
 }
 // Every candidate is computed on a disposable copy. Only a narrow field patch
 // can flow back to the current stage. There is no matching by timeline index.
 export function planReflow(project,p,rows,useBody){
+ const plan=blockingPlan(project,p,rows,useBody);
+ plan.ratio=aspect(project.story.brief?.ratio);
+ for(const r of plan.shots.filter(r=>!r.added)){
+  r.generated=r.next;
+  r.depends=r.requires||[];
+ }
+ // Camera review is independent of whether a new blocking track exists.
+ // It also runs for hand-moved obstacles and an unchanged screenplay.
+ refreshFraming(plan,new Set(plan.items.filter(t=>t.next).map(t=>t.uid)));
+ return plan
+}
+export function refreshFraming(plan,ids){
+ const {items,shots,original,p,byId,ratio}=plan;
+ const active=items.filter(t=>t.next&&ids.has(t.uid));
+ const s={...original,items:{...original.items}};
+ for(const t of active)s.items[t.id]=t.next;
+ const reports=[];
+ for(const r of shots.filter(r=>!r.added)){
+  const eligible=!r.protected&&r.depends.every(id=>ids.has(id));
+  const report=reviewCut(s,r.i,p,byId,ratio,r.generated,eligible);
+  reports.push(report);
+  if(!eligible){
+   if(!r.protected)ids.delete(r.uid);
+   continue
+  }
+  r.next=report.shot;
+  r.mode=report.mode;
+  if(!r.next){ids.delete(r.uid);continue}
+  const impact=new Set([...report.ids,...report.issues.map(f=>f.by)]);
+  r.requires=[...new Set([...r.depends,...active.filter(t=>impact.has(t.id)).map(t=>t.uid)])]
+ }
+ plan.reports=reviewOrder(original,reports)
+}
+function verifiedPickup(s,id,plan){
+ const c=pickupView(s,id,o=>rowFor(plan.byId,o),plan.ratio,plan.total);
+ if(!c)return;
+ c.uid=uuid();
+ const test={...s,shots:[...s.shots,c]};
+ if(s.cut)test.cut=[...s.cut,c.uid];
+ const report=reviewCut(test,s.shots.length,plan.p,plan.byId,plan.ratio,null,false);
+ if(!report.error&&!report.issues.length)return c
+}
+// Optional pickup for a problem in an existing shot. It never replaces
+// or splits the original, even when that camera is director-authored.
+export function addPickup(plan,ids,id){
+ const s=selectedStage(plan,ids),o=s.items[id];
+ if(!o||!visible(o))throw Error('主体未就位');
+ const prior=plan.shots.find(r=>r.added&&r.next.target===o.name);
+ if(prior){
+  if(!available(prior,ids))throw Error('请先采用关联的调度');
+  ids.add(prior.uid);return prior.uid
+ }
+ if(s.shots.length>=24)throw Error('本场已达 24 镜上限');
+ const c=verifiedPickup(s,id,plan);
+ if(!c)throw Error('收场位置没有清晰补镜角度，请在片场手动取景');
+ const requires=plan.items.filter(t=>t.id===id&&t.next&&ids.has(t.uid)).map(t=>t.uid);
+ plan.shots.push({uid:c.uid,added:true,next:c,type:'机位',cue:plan.input.all,requires,label:'补镜 · '+c.name});
+ ids.add(c.uid);return c.uid
+}
+function blockingPlan(project,p,rows,useBody){
  if(project.story.source!==project.story.parsed)throw Error('原稿有修改，请先重新分场并确认关联');
  const original=project.scenes.find(s=>s.uid===p.link);
  if(!original||p.site!==original.site)throw Error('请先核对本场关联的片场和地点');
@@ -157,16 +221,15 @@ export function planReflow(project,p,rows,useBody){
  return result
 }
 function pickups(plan,scene,ratio){
- const {items,shots,original,notes,byId,total,input}=plan;
+ const {items,shots,original,notes,input}=plan;
  const final=selectedStage(plan,new Set(changesOf(plan).map(r=>r.uid)));
  for(const r of items.filter(r=>r.added&&r.next)){
   if(original.shots.some(c=>c.target===r.label))continue;
   if(shots.length>=24){notes.push('已达 24 镜上限，剩余新增对象请复核取景');break}
-  const c=pickupView(final,r.id,o=>rowFor(byId,o),ratio,total);
+  const c=verifiedPickup(final,r.id,{...plan,ratio});
   if(!c){notes.push(r.label+' · 无清晰补镜角度，请手动取景');continue}
   const line=scene.lines.find(l=>l.text.includes(r.word));
   if(line){c.beat=line.text;c.beatId=scene.p.lineIds[line.line-1]}
-  c.uid=uuid();
   shots.push({uid:c.uid,added:true,next:c,type:'机位',cue:input.all,requires:[r.uid],label:'补镜 · '+c.name})
  }
 }
@@ -208,6 +271,7 @@ export function selectedStage(plan,ids){
 }
 export function conflicts(plan,ids,s=selectedStage(plan,ids)){
  const rows=changesOf(plan);
+ if(s.shots.length>24)return '本场最多 24 镜，请减少补镜';
  if(rows.some(r=>ids.has(r.uid)&&!available(r,ids)))return '缺少关联的台面、道具或表演，请核对选择';
  const pair=rows.filter(r=>r.group);
  if(pair.some(r=>ids.has(r.uid))&&pair.some(r=>!ids.has(r.uid)))return '人物与物件的推拉轨道须一起采用';
@@ -246,6 +310,12 @@ export function acceptReflow(project,plan,ids){
  if(!chosen.length)throw Error('请先选择要采用的改动');
  const s=selectedStage(plan,ids),error=conflicts(plan,ids,s);
  if(error)throw Error(error);
+ for(const r of chosen.filter(r=>!r.id)){
+  if(r.protected)throw Error('手调机位不能自动覆盖');
+  const i=s.shots.findIndex(c=>c.uid===r.uid);
+  const report=reviewCut(s,i,p,plan.byId,plan.ratio,null,false);
+  if(report.error||report.issues.length)throw Error(r.label+' · 当前选择下主体有缺失、遮挡或出画，请取消该机位或重新预览')
+ }
  const next={...project,version:Math.max(project.version,13),scenes:project.scenes.map(c=>c===original?s:c)};
  const checked=decode(JSON.stringify(next)).scenes[index];
  const entries=(list,rows)=>rows.flatMap(r=>{
