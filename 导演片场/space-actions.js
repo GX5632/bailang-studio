@@ -1,4 +1,5 @@
 import {setState} from './prop-state.js';
+import {offsetLine} from './shot-intent.js';
 import {round,shotStart} from './motion.js';
 
 // Part and material names belong to a library role. Never mutate cached GLBs.
@@ -94,19 +95,35 @@ export function placeStates(option,cues,part){
   if(!o)continue;
   option.actions.push({name,label:labels(initial),time:0,text:cue.line.text});
   if(!changes.length)continue;
-  const index=s.shots.findIndex(c=>c.target===name||part.props.some(n=>name.endsWith(n)&&c.target===n));
-  if(index<0){
-   notes.push(name+' · 缺少对应镜头，请手动安排状态切换');continue
+  const aimed=c=>c.target===name||part.props.some(n=>name.endsWith(n)&&c.target===n);
+  // A later close-up of the result is not the moment of the action.
+  const anchored=part.drafts?.length&&s.shots.some(c=>c.refs?.length);
+  const groups=new Map();
+  let prior=-1,failed=false;
+  for(const event of changes){
+   const j=event.line.line-1,ref=part.lineIds[j];
+   const hand=option.acts?.find(a=>a.action==='hand'&&ref&&a.ref===ref&&a.to&&(a.to===name||name.endsWith(a.to)));
+   const candidates=s.shots.map((c,i)=>({c,i})).filter(({c,i})=>i>=prior&&
+    (anchored?offsetLine(part,c).includes(j):aimed(c)));
+   const ix=candidates.find(r=>r.i===hand?.shot-1)??candidates.find(r=>aimed(r.c))??candidates[0];
+   if(!ix){failed=true;break}
+   prior=ix.i;
+   if(!groups.has(prior))groups.set(prior,[]);
+   groups.get(prior).push({event,hand})
   }
-  const shot=s.shots[index],start=shotStart(s,index);
-  if(!part.drafts?.length){shot.beat=cue.line.text;shot.beatId=part.lineIds[cue.line.line-1]}
-  if(shot.sec/(changes.length+1)<.2||changes.length>256){
-   notes.push(name+' · 镜头太短，请核对状态节奏');continue
+  if(failed||changes.length>256||[...groups].some(([i,list])=>{
+   const c=s.shots[i];return ((c.outSec??c.sec)-(c.inSec||0))/(list.length+1)<.2
+  })){
+   notes.push(name+' · 缺少对应镜头或动作时间不足，保留开场状态，请核对');continue
   }
-  changes.forEach((event,i)=>{
-   const time=round(start+shot.sec*(i+1)/(changes.length+1));
-   setState(o,time,event.value);
-   option.actions.push({name,label:labels(event.state),time,text:event.line.text})
-  })
+  for(const [index,list] of groups){
+   const shot=s.shots[index],start=shotStart(s,index)+(shot.inSec||0),span=(shot.outSec??shot.sec)-(shot.inSec||0);
+   if(!part.drafts?.length){shot.beat=cue.line.text;shot.beatId=part.lineIds[cue.line.line-1]}
+   list.forEach(({event,hand},i)=>{
+    const time=list.length===1&&hand?.shot===index+1?hand.time:round(start+span*(i+1)/(list.length+1));
+    setState(o,time,event.value);
+    option.actions.push({name,label:labels(event.state),time,text:event.line.text})
+   })
+  }
  }
 }

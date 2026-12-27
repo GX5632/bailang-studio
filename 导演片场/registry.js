@@ -1,6 +1,7 @@
 import {unitKinds} from './atlas.js';
+import {formRows} from './table-forms.js';
 const uuid=()=>crypto.randomUUID();
-export const kinds=['a','b','box','plant','bench','bag','car','lamp','officeDesk','cafeTable','chair','table','letter','sofa','lectern','pupil','report','monitor','cup','chiefDesk','divider','phone','blueEnvelope','hallStair',...unitKinds];
+export const kinds=['a','b','box','plant','bench','bag','car','lamp','officeDesk','cafeTable','chair','table','letter','sofa','lectern','pupil','report','monitor','cup','chiefDesk','divider','phone','blueEnvelope','hallStair',...unitKinds,...formRows.map(r=>r.kind)];
 export const tag=(kind,name)=>kind+'|'+name.trim().normalize().toLowerCase();
 // Source labels identify new entries only. Published versions refer to immutable IDs.
 export function indexAssets(project){

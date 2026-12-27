@@ -1,5 +1,6 @@
 import {actor,stamp,scriptInput,intent,inventory,roster,castForRevision} from './space-record.js';
 import {supplement} from './space-additions.js';
+import {scoreScene} from './shot-intent.js';
 import {uuid} from './cuts.js';
 import {aspect} from './format.js';
 import {primitives,readDirections,rowFor} from './space-intent.js';
@@ -12,7 +13,7 @@ import {reviewCut,reviewOrder} from './space-framing.js';
 import {decode} from './project.js';
 
 const optics=['x','y','z','yaw','tilt','mm','frames','follow'];
-const poses=['x','y','z','yaw','keys','moves'];
+const poses=['x','y','z','yaw','keys','moves','enterWithWalk'];
 const track=o=>o.keys?.length||o.moves?.length||o.states?.length||0;
 const visible=o=>!o.hide&&o.kind!=='lamp';
 const changed=(a,b)=>stamp(a)!==stamp(b);
@@ -120,6 +121,11 @@ function blockingPlan(project,p,rows,useBody,spatial){
  const work=clone(original),notes=[];
  const all=[...rows,...primitives],byId=new Map(all.map(r=>[r.id,r]));
  const scene=readDirections(part,all);
+ if(!spatial&&original.shell){
+  // Only surviving source references may retime a performance in the original cut.
+  const score=scoreScene({...scene,p:{...part,drafts:original.shots}});
+  scene.beats=score.beats
+ }
  const total=shotStart(original,original.shots.length);
  // Set revisions may only move generated routes affected by geometry.
  // A script change or new prop needs its own explicit local review.
@@ -172,7 +178,7 @@ function blockingPlan(project,p,rows,useBody,spatial){
  for(const r of items){
   const w=work.items[r.id];
   if(held.has(r.uid))continue;
-  if(actor(w)||r.group){delete w.keys;delete w.moves}
+  if(actor(w)||r.group){delete w.keys;delete w.moves;delete w.enterWithWalk}
   if(!actor(w)&&w.states)delete w.states
  }
  if(work.template==='hall'&&!items.some(r=>actor(r.old))&&!added.size)return result;

@@ -58,12 +58,17 @@ export function blockerAt(cam,focus,target,poses,blocks){
  return false
 }
 const hidden=(...args)=>!!blockerAt(...args);
-export function gate(cam,p,ratio){
+export function gate(cam,p,ratio,bounds){
  const x=p.x-cam.x,z=p.z-cam.z,y=p.y-cam.y,phi=cam.tilt*rad,theta=cam.yaw*rad;
  const forward=-x*Math.sin(theta)-z*Math.cos(theta);
  const depth=forward*Math.cos(phi)+y*Math.sin(phi);
  if(depth<=.06)return 100;
- return Math.max(Math.abs(x*Math.cos(theta)-z*Math.sin(theta))/ratio,Math.abs(y*Math.cos(phi)-forward*Math.sin(phi)))*cam.mm/(depth*10.125)
+ const scale=cam.mm/(depth*10.125),u=(x*Math.cos(theta)-z*Math.sin(theta))*scale/ratio,v=(y*Math.cos(phi)-forward*Math.sin(phi))*scale;
+ if(bounds){
+  bounds.left=Math.min(bounds.left,u);bounds.right=Math.max(bounds.right,u);
+  bounds.bottom=Math.min(bounds.bottom,v);bounds.top=Math.max(bounds.top,v)
+ }
+ return Math.max(Math.abs(u),Math.abs(v))
 }
 export function wideView(shell,cast,blocks,ratio,sec){
  const {w,d,h}=shell;
@@ -165,16 +170,17 @@ export function objectFrame(cam,volume,pose,people,blocks,ratio,onBlocker){
  const angle=pose.yaw*rad,sn=Math.sin(angle),cs=Math.cos(angle);
  const h=(volume.frameTop??volume.top)-o.y;
  let lost=0,out=0,extent=0,total=0;
- for(const u of [-.42,0,.42])for(const v of [-.42,0,.42])for(const y of [.12,.5,.94]){
+ const bounds={left:Infinity,right:-Infinity,top:-Infinity,bottom:Infinity};
+ for(const u of [-.49,0,.49])for(const v of [-.49,0,.49])for(const y of [.05,.5,.98]){
   const p={x:pose.x+u*w*cs+v*d*sn,z:pose.z+v*d*cs-u*w*sn,y:pose.y+h*y};
-  const edge=gate(cam,p,ratio);
+  const edge=gate(cam,p,ratio,bounds);
   extent=Math.max(extent,edge);
   if(edge>1)out++;
   const blocker=blockerAt(cam,p,o,people,blocks);
   if(blocker){lost++;onBlocker?.(blocker)}
   total++
  }
- return {extent,blocked:lost/total,cropped:out/total}
+ return {extent,blocked:lost/total,cropped:out/total,span:Math.max(bounds.right-bounds.left,bounds.top-bounds.bottom,0)*.5}
 }
 
 function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){

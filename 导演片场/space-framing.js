@@ -2,7 +2,7 @@
 // use performance time, including when the editor moves a shot to the front.
 import {orderOf,cutStart,takeLength} from './cuts.js';
 import {cameraAt} from './camera-motion.js';
-import {sample,shotStart,round} from './motion.js';
+import {sample,shotStart,round,beforeEntrance} from './motion.js';
 import {stateAt} from './prop-state.js';
 import {pointAt} from './project.js';
 import {actor} from './space-record.js';
@@ -10,6 +10,7 @@ import {rowFor} from './space-intent.js';
 import {obstacle,gate,blockerAt,objectFrame} from './space-coverage.js';
 import {breadth,stature} from './scale.js';
 import {hall} from './landmarks.js';
+import {allowed,namedItems} from './shot-intent.js';
 
 const rad=Math.PI/180;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -18,17 +19,14 @@ const visible=o=>!o.hide&&o.kind!=='lamp';
 const lensFields=['x','y','z','yaw','tilt','mm'];
 const lens=c=>Object.fromEntries(lensFields.map(k=>[k,round(c[k])]));
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
-const aliases=(o,rows)=>{
- const r=rowFor(rows,o);
- return [o.name,r?.name,...r?.aliases||[]]
-};
 export function cutWindow(s,i){
  const c=s.shots[i],base=shotStart(s,i),from=round(base+(c.inSec||0));
  return {i,base,from,stop:round(from+takeLength(c)-.01),start:cutStart(s,i)}
 }
-function subjects(s,c,p,rows){
+export function subjects(s,c,p,rows){
  const items=Object.entries(s.items).filter(([,o])=>visible(o));
- const cast=items.filter(([,o])=>actor(o)).map(([id])=>id);
+ const i=s.shots.indexOf(c),until=i>=0?cutWindow(s,i).stop:Infinity;
+ const cast=items.filter(([,o])=>actor(o)&&!beforeEntrance(o,until)).map(([id])=>id);
  const names=c.target?.trim();
  if(cast.length&&(names==='空间'||names&&names===p.place))return {ids:cast,wide:true};
  if(!names){
@@ -37,10 +35,17 @@ function subjects(s,c,p,rows){
   return {error:'未指定取景主体'}
  }
  const ids=[];
- for(const n of names.split(/[、,，]/).map(t=>t.trim()).filter(Boolean)){
-  const bound=p.bindings.filter(b=>b.name===n);
-  let match=bound.length?bound.map(b=>b.item).filter(id=>s.items[id]&&visible(s.items[id])):items.filter(([,o])=>o.name===n).map(([id])=>id);
-  if(!match.length&&!bound.length)match=items.filter(([,o])=>aliases(o,rows).includes(n)).map(([id])=>id);
+ const required=new Set(names.split(/[、,，]/).map(t=>t.trim()).filter(Boolean));
+ if(c.framing==='中景')for(const b of c.plays||[]){
+  if(b.action==='hand'&&p.props?.includes(b.to)&&(required.has(b.actor)||required.has(b.to))){
+   required.add(b.actor);required.add(b.to)
+  }
+ }
+ for(const n of required){
+  if(!allowed(p,n))return {error:n+' · 仅提及、画外或在场依据待核对'};
+  const bound=(p.bindings||[]).filter(b=>b.name===n);
+  const found=namedItems(items.map(([,o])=>o),n,p,o=>rowFor(rows,o));
+  const match=bound.length?bound.map(b=>b.item).filter(id=>s.items[id]&&visible(s.items[id])):items.filter(([,o])=>found.includes(o)).map(([id])=>id);
   if(match.length!==1)return {error:n+(match.length?' · 主体不唯一':' · 主体缺失或隐藏')};
   ids.push(match[0])
  }
@@ -84,7 +89,7 @@ function timesFor(s,w,proposal){
 function makeTick(s,time,rows,ids){
  const people=[],blocks=[],byKey=new Map();
  for(const [id,o] of Object.entries(s.items)){
-  if(!visible(o))continue;
+  if(!visible(o)||beforeEntrance(o,time))continue;
   const pose=sample(o,time),state=stateAt(o,time),a={...state,...pose,id};
   if(actor(a)){
    const height=stature(a)-(.37*a.size+.45*(a.size-1))*(pose.seated||0);
@@ -126,7 +131,7 @@ function humanFrame(cam,q,tick,ratio,wide,c){
 }
 // Test the subject, not the entire actor silhouette for a close-up.
 // For props retain the same 27 oriented samples as initial shot planning.
-function measure(cam,tick,ctx){
+function measure(cam,tick,ctx,fitting=false){
  const {ratio,wide,c}=ctx;
  let extent=0;
  const issues=[];
@@ -135,12 +140,18 @@ function measure(cam,tick,ctx){
   if(q.b){
    let obstacle;
    const v=objectFrame(cam,q.b,q,tick.people,tick.blocks,ratio,o=>obstacle??=o);
-   r={extent:v.extent,blocker:v.blocked>.25&&obstacle}
+   const insert=c.framing==='特写'&&tick.targets.length===1;
+   const flat=q.height<Math.min(q.b.w,q.b.d)*.28;
+   r={extent:v.extent,blocker:v.blocked>(insert?.12:.25)&&obstacle,
+    tiny:insert&&!fitting&&v.span<.26,
+    edgeOn:insert&&flat&&(cam.y-q.y-q.height)<distance(cam,q)*.36}
   }else r=humanFrame(cam,q,tick,ratio,wide,c);
   extent=Math.max(extent,r.extent);
   const fault=(type,by,weight)=>issues.push({type,id:q.a.id,name:q.a.name,by:by?.id,blocker:by?.name,weight});
   if(ctx.s.shell&&!safePosition(ctx.s,cam,tick))fault('机位受阻',null,3);
   if(r.extent>1)fault('出画',null,Math.min(r.extent,5));
+  if(r.extent<=1&&r.tiny)fault('特写主体过小',null,1);
+  if(r.extent<=1&&r.edgeOn)fault('俯角不足',null,1);
   if(r.blocker)fault('遮挡',r.blocker,2)
  }
  return {extent,issues}
@@ -175,6 +186,7 @@ function context(s,i,p,rows,ratio,proposal){
  const c=s.shots[i],w=cutWindow(s,i),focus=subjects(s,c,p,rows);
  if(focus.error)return {...w,error:focus.error};
  const ticks=timesFor(s,w,proposal).map(t=>makeTick(s,t,rows,focus.ids));
+ if(ticks.some(t=>focus.ids.some(id=>beforeEntrance(s.items[id],t.time))))return {...w,error:'镜头早于人物入场，请核对剪辑和走位'};
  if(ticks.some(t=>t.targets.some(q=>!q)))return {...w,error:'缺少主体模型尺寸'};
  const wide=!!focus.wide;
  for(const tick of ticks)tick.aim=aim(tick,wide,c);
@@ -218,16 +230,17 @@ function replacement(ctx){
   for(const tick of sample){
    const cam=aimFrom(pos,pan?tick.aim:focus);
    if(Math.abs(cam.tilt)>88||!safePosition(s,cam,tick))return;
-   const m=measure(cam,tick,ctx);
+   const m=measure(cam,tick,ctx,true);
    if(m.issues.length||m.extent>.98)return;
    extent=Math.max(extent,m.extent)
   }
   const limit=Math.floor(18*.9/Math.max(extent,.001));
-  const mm=clamp(Math.min(limit,Math.max(c.mm,wide?28:50)),18,105);
+  const mm=clamp(Math.min(limit,Math.max(c.mm,wide?28:subject.b&&c.framing==='特写'?85:50)),18,105);
   const off=extent*mm/18;
   const sideChange=side(pos)*side(current)<-.01;
   const rear=subject.b||wide?0:Math.max(0,Math.abs(wrap(Math.atan2(pos.x-subject.x,pos.z-subject.z)/rad-subject.yaw))-65);
-  const cost=penalty+(pan?1.8:0)+Math.abs(mm-current.mm)*.055+Math.abs(off-.83)*6+
+  if(ctx.preferred&&!ctx.preferred(pos)&&!ctx.repair)return;
+  const cost=penalty+(ctx.preferred&&!ctx.preferred(pos)?14:0)+(pan?1.8:0)+Math.abs(mm-current.mm)*.055+Math.abs(off-.83)*6+
    (sideChange?6:0)+rear*.09+Math.abs(pos.y-current.y)*.6;
   candidates.push({pos,pan,mm,cost,sideChange})
  }
@@ -238,7 +251,8 @@ function replacement(ctx){
  test({x:current.x,y:current.y,z:current.z},0);
  for(const delta of [0,18,-18,35,-35,55,-55,80,-80,110,-110,145,-145,180]){
   const angle=(front+delta)*rad;
-  for(const r of new Set([R,R*1.4,Math.max(.55,radius)])){
+  const near=subject.b&&c.framing==='特写'?[Math.max(.14,Math.min(.45,size*1.65))]:[];
+  for(const r of new Set([R,R*1.4,Math.max(.55,radius),...near])){
    const y=wide?1.82:subject.b?Math.min(2,focus.y+Math.min(.85,r)):focus.y+.08;
    for(const height of [y,Math.min(y+.58,(s.shell||hall).h-.18)]){
     test({x:round(focus.x+Math.sin(angle)*r),y:round(height),z:round(focus.z+Math.cos(angle)*r)},
@@ -263,7 +277,7 @@ function replacement(ctx){
   return {shot,mode:pan?'自动摇摄':distance(current,pos)<.01?'原位调整':'替代角度',sideChange}
  }
 }
-export function reviewCut(s,i,p,rows,ratio,proposal,allowSolve=true){
+export function reviewCut(s,i,p,rows,ratio,proposal,allowSolve=true,preferred){
  const ctx=context(s,i,p,rows,ratio,proposal);
  const report={...cutWindow(s,i),issues:[],ids:ctx.ids||[],error:ctx.error};
  if(ctx.error)return report;
@@ -272,9 +286,10 @@ export function reviewCut(s,i,p,rows,ratio,proposal,allowSolve=true){
  if(!allowSolve)return report;
  if(proposal&&!inspect(ctx,proposal).length){
   report.shot=proposal;report.mode='随调度调整'
- }else if(report.issues.length){
+ }else if(report.issues.length||preferred){
+  ctx.preferred=preferred;ctx.repair=!!report.issues.length;
   const fix=replacement(ctx);
-  if(fix)Object.assign(report,fix)
+  if(fix)Object.assign(report,fix,ctx.repair?{}:{mode:'保持对话轴线'})
  }
  return report
 }

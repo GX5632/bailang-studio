@@ -84,6 +84,11 @@ export function readKeys(keys,allowed=names){
    if(typeof k.action!=='string'||!Object.hasOwn(allowed,k.action)||k===keys.at(-1))throw Error('关键帧动作无效');
    frame.action=k.action
   }
+  if(k.touch!==undefined){
+   const p=k.touch;
+   if(k.action!=='hand'||!p||!valid(p.x,-100,100)||!valid(p.y,-20,25)||!valid(p.z,-100,100))throw Error('手势落点无效');
+   frame.touch={x:p.x,y:p.y,z:p.z}
+  }
   return frame
  })
 }
@@ -180,7 +185,10 @@ export function sample(o,t){
   const arc=wrap(b.yaw-a.yaw);
   p.yaw=wrap(a.yaw+((kind==='turn'||kind==='spin')&&!arc?360:arc)*amount);
   if(kind==='sit'||kind==='rise')p.seated+=((kind==='sit'?1:0)-p.seated)*smooth;
-  if(kind==='hand')p.arm=ease(Math.min(1,u*3,(1-u)*3));
+  if(kind==='hand'){
+   p.arm=ease(Math.min(1,u*3,(1-u)*3));
+   if(a.touch)p.touch=a.touch
+  }
   if(kind==='walk'||kind==='run'){
    const dist=length(a,b),blend=ease(Math.min(1,u*5,(1-u)*5));
    p.seated*=1-ease(Math.min(1,u*4));
@@ -199,7 +207,9 @@ export function sample(o,t){
 }
 export function removeKeys(o,targets){
  const removed=new Set(targets);
- for(let i=1;i<o.keys.length;i++)if(removed.has(o.keys[i]))delete o.keys[i-1].action;
+ for(let i=1;i<o.keys.length;i++)if(removed.has(o.keys[i])){
+  delete o.keys[i-1].action;delete o.keys[i-1].touch
+ }
  o.keys=o.keys.filter(k=>!removed.has(k));
  if(!o.keys.length)delete o.keys
 }
@@ -210,6 +220,7 @@ export function putKey(o,time,value=sample(o,time)){
   if(list.length>=512)throw Error('每个人物最多 512 个关键帧');
   const prior=list.filter(q=>q.time<time).at(-1);
   k={time};if(prior?.action)k.action=prior.action;
+  if(prior?.touch)k.touch={...prior.touch};
   list.push(k);list.sort((a,b)=>a.time-b.time)
  }
  Object.assign(k,{x:round(clamp(value.x,-100,100)),y:round(clamp(value.y,-20,25)),z:round(clamp(value.z,-100,100)),yaw:round(wrap(value.yaw))});
@@ -230,9 +241,12 @@ export function itemPose(items,id,time){
   y:p.y+o.y-t.y,yaw:wrap(o.yaw+p.yaw-t.yaw)}
 }
 import {stateAt} from './prop-state.js';
+// Entrance follows the editable walk track. Removing the track restores a normal visible actor.
+export const beforeEntrance=(o,t)=>!!o.enterWithWalk&&t<(o.keys?.find(k=>k.action==='walk'||k.action==='run')?.time??0);
 export function itemsAt(scene,t){
  return Object.fromEntries(Object.entries(scene.items).map(([k,base])=>{
   const o=stateAt(base,t);
+  if(beforeEntrance(o,t))return [k,{...o,hide:true}];
   if(!movesAtTime(scene.items,k))return [k,o];
   const p=itemPose(scene.items,k,t);
   return [k,{...o,...p,sit:p.seated>.5}]

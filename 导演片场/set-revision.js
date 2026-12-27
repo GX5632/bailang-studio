@@ -11,7 +11,7 @@ const key=o=>o.origin||o.uid;
 const props=['kind','asset','name','x','y','z','yaw','size','look','clearTop'];
 const labels={w:'面宽',d:'进深',h:'层高',door:'入口',window:'开窗',furnishingScale:'布景比例',kit:'陈设组合',aisle:'通道'};
 const still=o=>!o.hide&&!actor(o)&&o.kind!=='lamp'&&!o.keys&&!o.moves&&!o.states&&!o.flipped;
-const built=o=>!o.asset?!['bag','phone','letter','blueEnvelope','cup','report','box','car'].includes(o.kind):o.y<.05;
+const built=o=>!o.asset?!o.kind.startsWith('form_')&&!['bag','phone','letter','blueEnvelope','cup','report','box','car'].includes(o.kind):o.y<.05;
 const findSet=(p,id)=>p.sets?.find(t=>t.uid===id);
 const content=s=>stamp({...s,at:0,sel:'cam',name:'',folder:''});
 export const reviewStamp=p=>stamp({...p,active:0,scenes:p.scenes.map(s=>({...s,at:0,sel:'cam',folder:''}))});

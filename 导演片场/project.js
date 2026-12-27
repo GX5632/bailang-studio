@@ -2,6 +2,7 @@ import {readPrints} from './output-source.js';
 import {scaleDefaults} from './scale.js';
 import {populate} from './atlas.js';
 import {kinds} from './registry.js';
+import {proxyKind} from './table-forms.js';
 import {readPlanning} from './cuts.js';
 import {readStory} from './script-data.js';
 import {readCamera} from './camera-motion.js';
@@ -135,7 +136,16 @@ function readItems(p,r,s){
     check(p.version>=13&&typeof o.origin==='string'&&/^[\w-]{1,80}$/.test(o.origin));a.origin=o.origin
    }
    if(o.bodyWidth!==undefined){check(['a','b'].includes(o.kind));a.bodyWidth=number(o.bodyWidth,.25,1)}
+   if(o.enterWithWalk!==undefined){check(['a','b'].includes(o.kind)&&o.enterWithWalk===true);a.enterWithWalk=true}
    if(o.kind==='atom')a.asset=modelRef(o.asset);
+   if(o.standin!==undefined){
+    check(o.standin===true&&!['lamp','a','b'].includes(o.kind));
+    a.standin=true
+   }
+   if(o.formIndex!==undefined){
+    check(proxyKind(o.kind)&&Number.isInteger(o.formIndex)&&o.formIndex>=1&&o.formIndex<=50);
+    a.formIndex=o.formIndex
+   }
    if(o.clearTop!==undefined){check(p.version>=14&&o.kind==='table'&&o.clearTop===true);a.clearTop=true}
    readStates(o,a,p.version);
    if(o.keys!==undefined){

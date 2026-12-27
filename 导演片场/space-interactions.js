@@ -201,7 +201,7 @@ export function stageInteraction(option,interaction,scene,byId,ratio){
  if(distance(a,mark)>.02)return fail('演员无法抵达物件旁，请调整布景');
  const line=cue.line,beatId=scene.p.lineIds[line.line-1];
  const draft=scene.p.drafts?.length;
- const index=draft?s.shots.findIndex(c=>c.beatId===beatId||c.beat?.includes(cue.part)):1;
+ const index=draft?s.shots.findIndex(c=>c.beatId===beatId||c.refs?.includes(beatId)||c.beat?.includes(cue.part)):1;
  if(index<0||draft&&s.shots[index].sec<2.2)return fail('原分镜缺少足够的动作时间，保留原镜头');
  let time=shotStart(s,index),duration=draft?Math.min(3,s.shots[index].sec):3;
  if(scene.retake){

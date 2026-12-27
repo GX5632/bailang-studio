@@ -3,7 +3,9 @@ import {round,shotStart} from './motion.js';
 import {stateAt} from './prop-state.js';
 import {loaded} from './atoms.js';
 import {primitives} from './space-intent.js';
-import {reviewCut} from './space-framing.js';
+import {reviewCut,subjects} from './space-framing.js';
+import {shotEvidence} from './shot-review.js';
+import {shotProtected} from './space-record.js';
 import {orderOf} from './cuts.js';
 
 function times(s,current){
@@ -35,10 +37,15 @@ export function cameraReport({scene,view,timeline,ratio,displayName,film,toast,p
   '<p></p><div class="reportGrid"></div><small>按剪辑区间抽查，时间为本场表演时间。可见比例只计算画内轮廓，忽略半透明装饰和阴影。点击画面定位，检查不会改动机位。</small>';
  const sel=modal.querySelector('select'),grid=modal.querySelector('.reportGrid');
  if(samples.length===4)grid.classList.add('fourSamples');
- const targets=ids.filter(id=>displayName(id)===shot.target&&!scene.items[id].hide);
+ const rows=new Map(primitives.map(r=>[r.id,r]));
+ for(const o of Object.values(scene.items))for(const obj of [o,...o.states||[]]){
+  const r=obj.asset&&loaded(obj.asset)?.row;if(r)rows.set(r.id,r)
+ }
+ const source=part||{bindings:[]},intent=subjects(scene,shot,source,rows);
+ const targets=intent.ids||[];
  const initial=ids.includes(scene.sel)?scene.sel:targets.length===1?targets[0]:ids.find(id=>!scene.items[id].hide);
  for(const id of ids)sel.add(new Option(displayName(id)+(scene.items[id].hide?' · 隐藏':''),id,false,initial===id));
- modal.querySelector('p').textContent='CAM '+String(scene.at+1).padStart(2,'0')+'　'+shot.name+'　·　'+samples.length+' 个采样时刻';
+ modal.querySelector('p').textContent=['CAM '+String(scene.at+1).padStart(2,'0'),shot.name,samples.length+' 个采样时刻',shot.target&&intent.error,targets.map(id=>scene.items[id].standin?displayName(id)+' · 替身':'').filter(Boolean).join('、')].filter(Boolean).join('　·　');
  document.body.append(modal);modal.showModal();
  modal.querySelector('#reportClose').onclick=()=>modal.close();
  const probe=view.inspector(ratio);
@@ -74,10 +81,6 @@ export function cameraReport({scene,view,timeline,ratio,displayName,film,toast,p
   check.onclick=async()=>{
    ++generation;check.disabled=true;sel.hidden=true;
    grid.replaceChildren();grid.className='sceneChecks';grid.setAttribute('aria-busy','true');
-   const rows=new Map(primitives.map(r=>[r.id,r]));
-   for(const o of Object.values(scene.items))for(const obj of [o,...o.states||[]]){
-    const r=obj.asset&&loaded(obj.asset)?.row;if(r)rows.set(r.id,r)
-   }
    const initial=JSON.stringify(scene),changes=[],title=modal.querySelector('p');
    modal.querySelector('small').textContent='按剪辑顺序核对整镜。采用建议会替换勾选机位的构图、运镜和跟拍设置，保留动作与剪辑，可撤销。';
    let warnings=0;
@@ -85,13 +88,15 @@ export function cameraReport({scene,view,timeline,ratio,displayName,film,toast,p
     title.textContent='检查中　'+(j+1)+' / '+scene.shots.length;
     await new Promise(ok=>requestAnimationFrame(ok));
     if(!modal.open)return;
-    const r=reviewCut(scene,i,part||{bindings:[]},rows,ratio);
-    if(!r.error&&!r.issues.length)continue;
+    const locked=shotProtected(scene,scene.shots[i]);
+    const r=reviewCut(scene,i,source,rows,ratio,null,!locked);
+    const audit=shotEvidence(scene,i,source,rows,r);
+    if(!audit.warnings.length&&!audit.proxies.length)continue;
     warnings++;
     const label=document.createElement('label'),box=document.createElement('input');
     box.type='checkbox';box.disabled=!r.shot;
-    const issue=r.error||[...new Set(r.issues.map(a=>a.type))].join('、');
-    const result=r.shot?r.mode+' · '+r.shot.mm+' mm'+(r.sideChange?' · 跨轴':''):'请手动核对';
+    const issue=[...audit.warnings,...audit.proxies].join('、');
+    const result=locked?'已保护 · 请手动核对':r.shot?r.mode+' · '+r.shot.mm+' mm'+(r.sideChange?' · 跨轴':''):'请手动核对';
     label.append(box,document.createTextNode('CAM '+String(i+1).padStart(2,'0')+'　'+scene.shots[i].name+'　·　'+issue+'　→　'+result));
     grid.append(label);
     if(r.shot)changes.push({box,i,shot:r.shot})

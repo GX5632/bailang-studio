@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id);
 function dressing(o){
  if(o.keys||o.states||o.flipped)return false;
  if(o.asset)return ['furniture','architecture'].includes(loaded(o.asset)?.row.category);
- return !['bag','phone','letter','blueEnvelope','cup','report','box','car'].includes(o.kind)
+ return !o.kind.startsWith('form_')&&!['bag','phone','letter','blueEnvelope','cup','report','box','car'].includes(o.kind)
 }
 export function siteControl(p,scene,{get,persist,render,toast}){
  const project=get(),places=project.registry?.filter(a=>a.kind==='place')||[];

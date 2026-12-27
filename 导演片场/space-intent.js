@@ -1,4 +1,6 @@
 import {interactionCue,matches} from './space-interactions.js';
+import {formOf} from './table-forms.js';
+import {physicalLine,allowed} from './shot-intent.js';
 import library from './layouts.json' with {type:'json'};
 import {dialogue,breakdown} from './script-data.js';
 import {identify} from './cuts.js';
@@ -25,7 +27,7 @@ export const primitives=[
  ['bag','书包',['背包'],[.4,.54,.24],'floor'],
  ['box','纸箱',['纸箱子'],[.59,.49,.47],'floor']
 ].map(([kind,name,aliases,size,place])=>({kind,id:'builtin_'+kind,name,aliases,size,category:'prop',placement:{allowed:[place]}}));
-export const rowFor=(byId,o)=>byId.get(o.asset?.id||'builtin_'+o.kind);
+export const rowFor=(byId,o)=>formOf(o)||byId.get(o.asset?.id||'builtin_'+o.kind);
 const bad=new Set(['卡片','电话','屏幕','箱子','戒指','信封','输入设备','植物','药盒']);
 const clean=v=>String(v).normalize('NFKC').toLowerCase().replace(/\s/g,'');
 const counts={'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
@@ -73,12 +75,15 @@ function evidence(p,n,scan){
   return matched
  }
  p.lines.forEach((text,i)=>{
-  if(!dialogue(text)&&!/^旁白[：:]|^画外音[：:]/.test(text)){
+  if(physicalLine(text)&&text!==p.head){
    lines.push({line:i+1,text});add(text,i+1)
   }
  });
  for(const name of p.props){
-  if(skip.has(clean(name))||p.info?.assets?.some(a=>a.name===name&&a.voiceOnly))continue;
+  if(skip.has(clean(name))||!allowed(p,name))continue;
+  // Negating an action leaves the object in the inventory. Negating presence does not.
+  const mentions=lines.flatMap(l=>l.text.split(/[，。,；;！？]/)).filter(q=>q.includes(name));
+  if(mentions.length&&mentions.every(q=>/(没有|并无|不再有|找不到|想起|提及|回忆起|不见|空无)(任何|一[个只件部张])?$/.test(q.split(name)[0])))continue;
   if(p.lines.some(t=>dialogue(t)&&t.includes(name))&&!lines.some(l=>l.text.includes(name)))continue;
   if(lines.some(l=>l.text.includes(name)&&scan(l.text).some(a=>a.word.includes(clean(name)))))continue;
   if(!add(name,0))
@@ -129,7 +134,8 @@ export function planScript(original,rows){
   if(existing&&!site.fixed)site.notes.push('已有同地片场，请核对布景或从原场定版后再生成');
   if(site.sets.length>1)site.notes.push('同地有多个定版，请选择版本');
   site.outside=outside;
-  site.template=outside||(!profile&&template&&match.kind==='exact');
+  const needsPerformance=scenes.some(t=>t.p.drafts?.some(c=>c.plays?.length||t.p.props.includes(c.target))||t.p.info?.assets?.some(a=>a.tableShape));
+  site.template=outside||(!profile&&template&&match.kind==='exact'&&(!needsPerformance||template.key==='hall'));
   if(outside&&(!template||!template.tags.includes('外景'))){
    site.preset=catalog.findIndex(t=>t.key==='street');
    site.notes.push('外景未命中，暂用街道参考，需核对场地')

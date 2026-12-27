@@ -1,4 +1,5 @@
 import {chapter} from './episodes.js';
+import {forms} from './table-forms.js';
 import {inheritParts} from './part-match.js';
 export const example='第 1 场  普通教室  内  黄昏\n人物：林夏、周屿\n道具：书包、信封\n\n△ 下课铃响，林夏把一封信塞进书包。\n周屿：你明天还来吗？\n林夏（低声）：也许吧。\n△ 她拉上拉链，望向窗外。\n\n第 2 场  学校走廊  内  傍晚\n人物：林夏、周屿\n\n△ 林夏背着书包停在楼梯口。\n周屿：等等，你的信。\n\n第 3 场  现代街道  外  夜\n人物：林夏\n道具：信封\n\n△ 林夏沿街走远，手里攥着信封。';
 export const list=s=>[...new Set(s.split(/[、,，;；｜|/]+/u).map(v=>v.trim()).filter(Boolean))];
@@ -84,7 +85,15 @@ export function readStory(story){
   if(p.info){
    const v=p.info,info={};valid(Array.isArray(v.assets));
    for(const k of ['episode','goal','turn','continuity','blocking','body'])info[k]=str(v[k]);
-   info.assets=v.assets.map(a=>{valid(['people','props'].includes(a.type));return {name:str(a.name),detail:str(a.detail),type:a.type,voiceOnly:!!a.voiceOnly}});
+   info.assets=v.assets.map(a=>{
+    valid(['people','props'].includes(a.type));
+    const out={name:str(a.name),detail:str(a.detail),type:a.type,voiceOnly:!!a.voiceOnly};
+    if(a.tableShape!==undefined){
+     valid(a.type==='props'&&typeof a.tableShape==='string'&&Object.hasOwn(forms,a.tableShape));
+     out.tableShape=a.tableShape
+    }
+    return out
+   });
    if(v.proposal!==undefined)info.proposal=str(v.proposal);
    row.info=info
   }
