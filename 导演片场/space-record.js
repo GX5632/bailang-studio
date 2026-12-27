@@ -1,6 +1,7 @@
 // Provenance is per immutable item / shot ID, never its position in the UI.
 // Canonical field order also survives the reader rebuilding objects on load.
 import {dialogue} from './script-data.js';
+import {formOf} from './table-forms.js';
 
 export const actor=o=>o.kind==='a'||o.kind==='b';
 export function stamp(value){
@@ -35,12 +36,12 @@ export function castForRevision(p){
 export const roster=(p,lines=p.lines)=>stamp([castForRevision({...p,lines}),p.props,p.info?.assets?.filter(a=>a.voiceOnly).map(a=>a.name)||[]]);
 // Keep a count per cast name / model family. A later manual removal or hide
 // is not permission to put that object back when another line changes.
-export const claim=(name,row)=>stamp(row?['model',['phone','ringbox'].includes(row.role)?row.role:row.id]:['actor',name]);
+export const claim=(name,row)=>stamp(row?.proxy?['standin',name]:row?['model',['phone','ringbox'].includes(row.role)?row.role:row.id]:['actor',name]);
 export function inventory(s,byId,prior=[]){
  const counts=new Map(prior);
  const seen=new Map();
  for(const o of Object.values(s.items)){
-  const row=byId.get(o.asset?.id||'builtin_'+o.kind);
+  const row=formOf(o)||byId.get(o.asset?.id||'builtin_'+o.kind);
   if(o.hide||!actor(o)&&!row)continue;
   const key=claim(o.name,row),n=(seen.get(key)||0)+1;
   seen.set(key,n);counts.set(key,Math.max(n,counts.get(key)||0))
@@ -61,10 +62,16 @@ export function intent(input,o,row,part,id){
 }
 export function initialRecord(s,p,byId,drafts){
  const input=scriptInput(p);
+ const generated=c=>!drafts||Array.isArray(drafts)&&drafts.some(d=>d.uid===c.uid&&!d.frames&&!d.follow&&!Number.isFinite(d.x));
  return {version:1,stage:s.uid,part:p.uid,source:input.all,body:stamp(p.info?.body||''),useBody:false,roster:roster(p),inventory:inventory(s,byId),
   items:Object.entries(s.items).filter(([,o])=>!o.hide&&o.kind!=='lamp').map(([id,o])=>
    [o.uid,stamp(o),intent(input,o,byId.get(o.asset?.id||'builtin_'+o.kind),p,id)]),
-  shots:drafts?[]:s.shots.map(c=>[c.uid,stamp(c),input.all])}
+  shots:s.shots.filter(generated).map(c=>[c.uid,stamp(c),input.all])}
+}
+export function shotProtected(s,c){
+ if(!s.rehearsal)return true;
+ const entry=s.rehearsal.shots.find(([uid])=>uid===c.uid);
+ return !entry||entry[1]!==stamp(c)&&entry[1]!==stamp({...c,inSec:undefined,outSec:undefined})
 }
 export function readRecord(raw){
  const check=ok=>{if(!ok)throw Error('片场调度基准无效')};

@@ -8,7 +8,8 @@ import {aspect} from './format.js';
 import {round,sample,shotStart} from './motion.js';
 import {stageDrafts} from './staging.js';
 import {perform} from './space-performance.js';
-import {reviewCut} from './space-framing.js';
+import {absent,namedItems,offsetLine} from './shot-intent.js';
+import {reviewTake} from './shot-review.js';
 import {breadth} from './scale.js';
 
 import {distance,heading,schedule,fixedPaths,closest,stationary} from './space-traffic.js';
@@ -64,7 +65,7 @@ export function direction(scene,a,objects,byId){
     const j=text.indexOf(other);
     if(j>=0&&/[，,、]\s*$/.test(text.slice(0,j)))text=text.slice(0,j)
    }
-   snippets.push(text)
+   if(!absent.test(text))snippets.push(text)
   }
  }
  const text=snippets.join('。');
@@ -94,17 +95,29 @@ export function direction(scene,a,objects,byId){
  const start=find(cue?.from)||(['window','door'].includes(cue?.from)?cue.from:null)||place(move?.[1]||'');
  // An arrival scripted for a later shot cannot also choose the opening mark.
  const later=scene.beats?.some(b=>b.actor===a.name&&b.action==='walk');
- const target=find(cue?.target)||(later?start:place(move?.[2]||text));
+ const first=scene.beats?.find(b=>b.actor===a.name&&['hand','walk'].includes(b.action));
+ const props=first?.action==='hand'&&scene.p.props.includes(first.to)?namedItems(objects,first.to,scene.p,o=>rowFor(byId,o)):[];
+ const touch=props.length===1?props[0]:null;
+ const target=find(cue?.target)||touch||(later?start:place(move?.[2]||text));
  const from=enter?'door':start&&target&&start!==target?start:null;
  if(scene.retake){
   const anchors=[from,target].filter(o=>o?.uid&&scene.retake.added.has(o.uid));
   if(anchors.length)scene.retake.anchors.set(a.uid,anchors.map(o=>o.uid))
  }
- return {target,from,speed:/跑|冲|奔/.test(text)?2:/快步|急步/.test(text)?1.52:1.18}
+ return {target,from,touch:touch&&touch===target,speed:/跑|冲|奔/.test(text)?2:/快步|急步/.test(text)?1.52:1.18}
 }
 export function accessibleMarks(shell,blocks,radius){
  const nav=reachable(shell,blocks,[],radius);
  return mark=>nav.valid(mark)&&nav.queue.some(p=>distance(p,mark)<.36&&segment(p,mark,nav.valid))
+}
+// Score support slots against the same connected floor cells used by the actor.
+// A place in the middle of a large table can be clear yet unreachable behind seating.
+export function handMarks(shell,objects,lookup,person){
+ const blocks=objects.filter(o=>!o.hide&&lookup(o)).map(o=>obstacle(o,lookup(o)));
+ try{
+  const nav=reachable(shell,blocks,[],breadth(person)/2+.09);
+  return nav.queue.filter(p=>distance(p,nav.start)>1.06&&Math.abs(p.x)<shell.w/2-.48)
+ }catch{return []}
 }
 // Reserve a reachable stopping area while choosing the floor position.
 // A free footprint behind a row of furniture is not a usable acting mark.
@@ -136,7 +149,7 @@ function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
  commands.sort((a,b)=>Number(!!a.from)-Number(!!b.from)||Number(!!b.target)-Number(!!a.target));
  const moving=commands.filter(c=>c.from);
  const endpoint=(p,used)=>used.every(q=>distance(p,q)>.84);
- for(const {a,i,target,from,speed} of commands){
+ for(const {a,i,target,from,speed,touch} of commands){
   const blocks=interaction?.a===a?roomBlocks:reservedBlocks;
   const radius=breadth(a)/2+.09;
   const reserved=interaction?.a&&interaction.a!==a?occupied.concat([interaction.path]):occupied;
@@ -165,7 +178,7 @@ function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
    if(!from&&fixed.some(t=>closest([{x:p.x,z:p.z,time:0}],t.keys).min<radius+breadth(t.a)/2))continue;
    let cost=distance(p,pref);
    if(focus&&!landmark){
-    cost=cost*.25+Math.abs(distance(p,focus)-.96)*2+Math.max(0,p.z-focus.z)*.88;
+    cost=touch?Math.abs(distance(p,focus)-.56)*5:cost*.25+Math.abs(distance(p,focus)-.96)*2+Math.max(0,p.z-focus.z)*.88;
     if(!segment(p,focus,(q,t)=>blocks.every(b=>b.o===focus||b.gap(q)>.04||b.top<1.3||t>.85)))cost+=4
    }
    if(cost<best){best=cost;goal=p}
@@ -184,7 +197,19 @@ function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
   ends.push(goal);
   if(!from)occupied.push([goal]);
   if(focus&&distance(goal,focus)>2.2)notes.push(a.name+' · 目标距离较远');
-  if(from)jobs.push({a,speed,path:nav.path(goal),valid:nav.valid})
+  if(from){
+   const job={a,speed,path:nav.path(goal),valid:nav.valid};
+   const shots=scene.p.drafts||scene.retake?.shots||[],entry=scene.cues?.find(c=>c.actor===a.name&&c.entry);
+   if(from==='door'&&shots.length){
+    const line=entry?.line||scene.lines.find(l=>l.text.split(/[。；，,]/).some(q=>q.includes(a.name)&&!absent.test(q)&&/进门|推门|走进|冲进|跑进|跨进|进屋|走入|进来|进入|入内/.test(q)))?.line;
+    const j=shots.findIndex(c=>offsetLine(scene.p,c).includes(line-1));
+    if(j>=0){
+     job.wait=shotStart({shots},j);job.until=shotStart({shots},j+1)-.04;
+     if(j>0){a.enterWithWalk=true;notes.push(a.name+' · 第 '+(j+1)+' 镜随首段行走入场')}
+    }
+   }
+   jobs.push(job)
+  }
  }
  const talking=cast.length===2&&scene.p.lines.some(l=>cast.some(a=>l.startsWith(a.name+'：')||l.startsWith(a.name+':')));
  for(const {a,target} of commands){
@@ -228,11 +253,11 @@ export function directSpace(s,scene,byId,notes,format,interaction){
   }
   const local=[...notes];
   // Never retime a precomputed prop interaction or a director's existing take.
-  if(!interaction&&scene.beats)perform(s,scene,cast,blocks,byId,local,reachable);
+  const acts=perform(s,scene,cast,interaction?.a?blocks.concat(interaction.swept):blocks,byId,local,reachable,interaction?.a);
   const inspection=directShot(s,scene,cast,blocks,ratio,plan.end,local,byId,cues,corridor?plan:null);
   const timing=plan.tracks.map(({a,wait,detour})=>({name:a.name,color:cast.indexOf(a),wait,detour,
    start:a.keys.find(k=>k.action==='walk'||k.action==='run')?.time||0,end:a.keys.at(-1).time}));
-  return {s:structuredClone(s),notes:[...new Set(local)],timing,first:plan.first,
+  return {s:structuredClone(s),notes:[...new Set(local)],timing,acts,first:plan.first,
    nearest:plan.nearest,at:plan.time,inspection,score:plan.score+(inspection?.wide?.remaining||0)*3}
  }
  return plans.map(plan=>{
@@ -253,7 +278,10 @@ export function directSpace(s,scene,byId,notes,format,interaction){
    // State events follow the retained cut durations, not regenerated ones.
    const timing={...best.s,shots:scene.retake.shots};
    placeStates({...best,s:timing},cues,{...scene.p,drafts:[{}]})
-  }else placeStates(best,cues,scene.p);
+  }else{
+   placeStates(best,cues,scene.p);
+   reviewTake(best,scene.p,byId,ratio)
+  }
   return best
  }).sort((a,b)=>a.score-b.score)
 }
@@ -278,27 +306,19 @@ function directShot(s,scene,cast,blocks,ratio,end,notes,byId,cues,passage){
   }
  }else{
   const drafts=structuredClone(p.drafts);
-  for(const c of drafts){
-   const row=scene.doubles?.get(c.target);
-   if(row&&Object.values(s.items).some(o=>!o.hide&&o.name===c.target&&rowFor(byId,o)?.id===row.id))
-    c.note=[c.note,'白模替身 · '+row.name].filter(Boolean).join('　')
+  for(const [i,c] of drafts.entries()){
+   const plays=(scene.beats||[]).filter(b=>b.shot===i+1).map(({actor,to,ref,phase,action})=>({actor,to,ref,phase,action}));
+   if(plays.length)c.plays=plays.slice(0,12);
+   else delete c.plays;
+   const standin=Object.values(s.items).find(o=>o.standin&&!o.hide&&o.name===c.target);
+   if(standin&&!c.note?.includes('白模替身'))c.note=[c.note,'白模替身 · '+rowFor(byId,standin).name].filter(Boolean).join('　')
   }
   stageDrafts(s,{drafts},ratio,false,(items,name)=>{
    if(name==='空间'||name===p.place)return [];
-   const exact=items.filter(o=>o.name===name);
-   const found=exact.length?exact:items.filter(o=>rowFor(byId,o)?.aliases?.includes(name));
+   const found=namedItems(items,name,p,o=>rowFor(byId,o));
    if(name&&found.length!==1)notes.push(name+' · 分镜主体不唯一或未就位');
    return found.map(o=>{const size=rowFor(byId,o)?.size;return size?{...o,modelSize:size}:o})
   });
-  // Validate the final storyboard poses, not the temporary coverage used for layout.
-  if(s.shell&&!scene.retake)for(const [i,c] of s.shots.entries()){
-   if(p.drafts[i].frames||p.drafts[i].follow||Number.isFinite(p.drafts[i].x))continue;
-   const check=reviewCut(s,i,{bindings:[],...p},byId,ratio);
-   if(check.shot){
-    s.shots[i]=check.shot;
-    notes.push('第 '+(i+1)+' 镜 · '+check.mode+(check.sideChange?'，请复核轴线':''))
-   }else if(check.issues.length)notes.push('第 '+(i+1)+' 镜 · '+check.issues[0].type+'，需复核')
-  }
   notes.push('沿用原分镜，逐镜核对取景');
   inspection=null
  }

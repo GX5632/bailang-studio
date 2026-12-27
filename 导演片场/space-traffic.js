@@ -131,7 +131,7 @@ function trial(order,limit,lead,fixed){
  for(const [i,job] of order.entries()){
   const delay=i?lead:0;
   const reserved=fixed.concat(tracks);
-  let track=routeFor(job,reserved,limit,delay);
+  let track=routeFor(job,reserved,Math.min(limit,job.until??limit),delay);
   if(job.wait==null&&(!track||track.wait>1.6)){
    const bypass=divert(job,reserved,limit,delay);
    if(bypass&&(!track||bypass.keys.at(-1).time+.4<track.keys.at(-1).time))track=bypass

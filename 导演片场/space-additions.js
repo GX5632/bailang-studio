@@ -1,6 +1,8 @@
 import SAT from 'sat';
 import {actor,claim} from './space-record.js';
 import {rowFor} from './space-intent.js';
+import {looseForms,surfaceNames} from './shot-props.js';
+import {distinguishForms} from './table-forms.js';
 import {validName} from './project.js';
 import {atom,mount,standing} from './script-space.js';
 import {canPerform,matches} from './space-interactions.js';
@@ -116,9 +118,13 @@ export function supplement(project,s,scene,byId,total,notes){
  }
  const objects=visibleItems().filter(o=>!added.has(o.uid));
  const wanted=[...scene.wants.values()].sort((a,b)=>Number(standing(b.row))-Number(standing(a.row)));
+ for(const [name,need] of looseForms(p)){
+  if(!wanted.some(w=>w.word===name||w.row.name===name||w.row.aliases?.includes(name)))
+   wanted.push(surfaceNames(need,scene.wants))
+ }
  let blocked;
  for(const need of wanted){
-  const {row,word,q}=need,names=[word,row.name,...row.aliases||[]];
+  const {row,word,q}=need,names=row.proxy?[word]:[word,row.name,...row.aliases||[]];
   if(names.some(n=>voice(p,n)))continue;
   const key=claim(word,row);
   const assigned=bound('props',names);
@@ -152,6 +158,7 @@ export function supplement(project,s,scene,byId,total,notes){
    }
    const requested=p.props.filter(n=>names.includes(n)&&validName(n));
    if(requested.length===1)prop.name=requested[0];
+   if(row.proxy){prop.standin=true;notes.push(word+' · 仅补入'+row.name+'白模替身')}
    let n=1;
    while(visibleItems().some(o=>o.name===prop.name))prop.name=row.name.slice(0,24)+' '+(++n);
    put(prop,{word,host:host?.name,requires:added.has(host?.uid)?[host.uid]:[]});
@@ -160,5 +167,6 @@ export function supplement(project,s,scene,byId,total,notes){
   }
  }
  dressProps({items:Object.values(s.items).filter(o=>added.has(o.uid))},scene,byId,new Map());
+ distinguishForms({items:Object.values(s.items).filter(o=>o.formIndex||added.has(o.uid))});
  return added
 }

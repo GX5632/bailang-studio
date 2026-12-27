@@ -1,3 +1,4 @@
+import {formOf} from './table-forms.js';
 const $=id=>document.getElementById(id);
 const rad=Math.PI/180,round=n=>Math.round(n*100)/100;
 const wrap=n=>Math.round((n+540)%360)-180;
@@ -13,7 +14,7 @@ function extent(o,size){
   const [centre,height,width]=[[head*.55,3.5,.7],[head*.55,head+.54,.62],[head-.39,1.31,.6],[head-.18,.81,.56],[head-.025,.445,.34]][size];
   return {x:o.x,y:o.y+k*centre,z:o.z,h:height*k,w:width*k,depth:.16*k}
  }
- const [w,h,z]=o.modelSize||dimensions[o.kind]||[1,1,1];
+ const [w,h,z]=o.modelSize||formOf(o)?.size||dimensions[o.kind]||[1,1,1];
  const span=Math.max(h,w*.63,z*.68,.15)*[3.6,2,1.55,1.26,1.03][size];
  return {x:o.x,y:o.y+h*k/2,z:o.z,h:span*k,w:span*k,depth:Math.min(.3,z*.29)*k}
 }

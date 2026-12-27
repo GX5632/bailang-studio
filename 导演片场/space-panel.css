@@ -84,6 +84,9 @@
 #spaces p.warning{margin:0 0 12px;border-left:2px solid #a1783e;background:#3a3226;line-height:1.6}
 #spaceScenes,#spaceShots{overflow:auto;gap:5px;padding-bottom:3px;min-width:0}
 #spaceScenes button,#spaceShots button{flex:none;padding:0 12px}
+#spaceShots button small{margin-left:6px;color:#ffd488;font-size:11px}
+#spaceSourceLine.needsReview{border-left-color:#ffae77;background:#41352d;color:#ffe0c3}
+#spaces .spaceRehearse button[data-action-time]{height:auto;min-height:30px;white-space:normal;text-align:left;overflow-wrap:anywhere}
 #spaceScreen{display:grid;place-items:center;overflow:hidden;background:#20242b;border-radius:8px;min-height:0;grid-template:minmax(0,1fr)/minmax(0,1fr)}
 #spaceScreen canvas{height:100%;width:100%;object-fit:contain}
 #spaceScreen span,#spaces .warning{color:#e2b779;padding:10px}

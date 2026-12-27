@@ -6,6 +6,8 @@ import {generateSite,acceptSpaces} from './script-space.js';
 import {adviseSpace} from './space-advice.js';
 import {aspect} from './format.js';
 import {zones} from './layout-search.js';
+import {propEvidence,namedItems} from './shot-intent.js';
+import {formRows} from './table-forms.js';
 
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const opt=(value,title,active)=>'<option value="'+esc(value)+'" '+(active===value?'selected':'')+'>'+esc(title)+'</option>';
@@ -103,8 +105,18 @@ export async function openSpaces({get,apply,preview}){
   count()
  }
  const ratio=aspect(plan.project.story.brief?.ratio);
+ function caption(s){
+  const take=current.result[current.active],shot=s.shots[camera],review=take.review?.[camera];
+  const source=$('spaceSourceLine');
+  source.classList.toggle('needsReview',!!review?.warnings.length);
+  const line=take.scene.lines.map(l=>l.text).join('　')||take.scene.p.head;
+  source.textContent=shot?[shot.target,shot.framing,shot.beat||shot.description||line,...review?.events||[],...review?.proxies||[],...review?.warnings||[]].filter(Boolean).join('　·　'):line;
+  source.scrollTop=0
+ }
  function frame(s,t){
+  const previous=camera;
   if(camera>=0)camera=shotAt(s,t);
+  if(previous!==camera)caption(s);
   for(const b of $('spaceShots').children)b.classList.toggle('on',+b.dataset.shot===camera);
   $('spaceTime').style.setProperty('--p',(100*t/Number($('spaceTime').max))+'%');
   $('spaceClock').textContent=t.toFixed(2)+' / '+Number($('spaceTime').max).toFixed(2)+' s';
@@ -150,7 +162,11 @@ export async function openSpaces({get,apply,preview}){
   if(!take){$('spaceClock').textContent='';message.textContent=current.error;$('spaceShots').innerHTML='';return}
   const {s}=take;
   if(!templateBounds(s)&&camera===-1)camera=0;
-  $('spaceShots').innerHTML=(templateBounds(s)?'<button data-shot="-1">轴测全景</button>':'')+s.shots.map((o,i)=>'<button data-shot="'+i+'">'+number(i+1)+'　'+esc(o.name)+'</button>').join('');
+  $('spaceShots').innerHTML=(templateBounds(s)?'<button data-shot="-1">轴测全景</button>':'')+s.shots.map((o,i)=>{
+   const r=take.review?.[i],state=r?.warnings.length?'待核对':r?.proxies.length?'替身':'';
+   return '<button data-shot="'+i+'" title="'+esc(r?[...r.warnings,...r.proxies,...r.events].join(' · '):o.name)+'">'+number(i+1)+'　'+esc(o.name)+(state?'<small>'+state+'</small>':'')+'</button>'
+  }).join('');
+  caption(s);
   $('spaceShots').querySelector('[data-shot="'+camera+'"]')?.classList.add('on');
   message.textContent='载入模型…';
   try{
@@ -183,12 +199,24 @@ export async function openSpaces({get,apply,preview}){
      '<select aria-label="配置" data-option="variant">'+ref.variants.map(v=>opt(v.v,configs[v.v]||('方案 '+v.v+' · '+v.items.length+' 件'),g.variant)).join('')+'</select><div class="spacePair"><select aria-label="摆放区域" data-option="zone">'+Object.entries(zones).filter(([z])=>j||!['near','far'].includes(z)).map(([z,name])=>opt(z,name,g.zone)).join('')+'</select><select aria-label="旋转" data-option="yaw">'+[0,90,180,270].map(v=>opt(v,v+'°',g.yaw)).join('')+'</select></div></section>'}).join('')}
     ${site.groups.length<6?'<select data-option="add" aria-label="添加组合"><option value="">＋ 添加组合</option>'+library.groups.filter(g=>!g.id.includes('street')).map(g=>opt(g.id,g.name,'')).join('')+'</select>':''}`}`;
   const objects=take?Object.values(take.s.items).filter(o=>!o.hide&&o.kind!=='lamp'):[];
-  const warning=take?.notes.length?'<p class="warning">'+take.notes.map(esc).join('<br>')+'</p>':'';
+  const unresolved=shell&&!site.fixed?source.p.props.flatMap((name,i)=>{
+   if(!source.p.drafts?.some(c=>c.target===name)||!propEvidence(source.p,name).length)return [];
+   const found=namedItems(objects,name,source.p,o=>rowFor(plan.byId,o));
+   if(found.some(o=>!o.standin))return [];
+   const choice=source.formChoices?.has(name)?source.formChoices.get(name)?.id||'none':'auto';
+   const label=found.length?'已有替身 · '+rowFor(plan.byId,found[0]).name:'缺少实物';
+   return ['<label>'+esc(name)+'　·　'+esc(label)+'<select data-option="proxy" data-index="'+i+'">'+
+    opt('auto','按场次建议',choice)+opt('none','保留缺件',choice)+formRows.map(r=>opt(r.id,'用'+r.name+'占位',choice)).join('')+'</select></label>']
+  }):[];
+  const warning=(unresolved.length?'<section><b>桌面道具 · 核对替身</b><p>只用于台面预演，选用后可在片场移动。没有合适位置时保留缺件。</p>'+unresolved.join('')+'</section>':'')+
+   (take?.notes.length?'<p class="warning">'+take.notes.map(esc).join('<br>')+'</p>':'')+
+   (take?.acts?.length?'<section class="spaceRehearse"><b>分镜表演 · '+take.acts.length+'</b>'+take.acts.map(a=>
+    '<button class="small" data-action-time="'+a.time+'" title="'+esc(a.text||'')+'">'+number(a.shot)+'　'+esc(a.name+' '+a.label)+'<small>'+a.time.toFixed(2)+' s</small></button>').join('')+'</section>':'');
   $('spaceSettings').innerHTML=warning+motionControls(take)+rehearsal(take)+(take?.actions?.length?'<section class="spaceRehearse"><b>道具接戏</b>'+take.actions.map(a=>'<button class="small" data-action-time="'+a.time+'" title="'+esc(a.text)+'">'+esc(a.name)+' · '+esc(a.label)+'<small>'+(a.time?a.time.toFixed(2)+' s':'开场')+'</small></button>').join('')+'</section>' :'')+stops+fixed+controls+(site.reason?'<p>'+esc(site.reason)+'</p>':'')+
    (shell?'<p>'+shell.w+' × '+shell.d+' × '+shell.h+' 米　·　'+Math.round(shell.w*shell.d)+' m²</p>':'')+
    (take?'<h4>本场清单 · '+objects.length+'</h4><div class="spaceItems">'+objects.map(o=>{
     const w=source.wants.get(rowFor(plan.byId,o)?.id);
-    return '<span title="'+esc(w?.text||o.name)+'" class="'+(w?'asked':'')+'">'+esc(o.name)+(o.keys?' · 动线':'')+'</span>'
+    return '<span title="'+esc(w?.text||o.name)+'" class="'+(w?'asked':'')+'">'+esc(o.name)+(o.standin?' · 替身':'')+(o.keys?' · 动线':'')+'</span>'
    }).join('')+'</div>':'');
   if(keepTime===undefined)$('spaceSettings').scrollTop=0;
   if($('spaceTrails'))$('spaceTrails').setAttribute('aria-pressed',String(trails));
@@ -215,6 +243,13 @@ export async function openSpaces({get,apply,preview}){
   }
   if(!d.option)return;
   const local=current.scenes[current.active];
+  if(d.option==='proxy'){
+   const name=local.p.props[+d.index];
+   local.formChoices??=new Map();
+   if(v==='auto')local.formChoices.delete(name);
+   else local.formChoices.set(name,formRows.find(r=>r.id===v)||null);
+   rebuild();return
+  }
   if(['carryFrom','moveLength','moveAxis','objectId','operatorName'].includes(d.option)){
    local[d.option]=['carryFrom','moveLength'].includes(d.option)?+v:v;
    rebuild();return
@@ -241,12 +276,12 @@ export async function openSpaces({get,apply,preview}){
   if(d.actionTime!==undefined){
    const s=current.result[current.active].s;
    const time=+d.actionTime;
-   camera=shotAt(s,time);pause();seek(time)
+   camera=shotAt(s,time);caption(s);pause();seek(time)
   }
   if(d.startWalk!==undefined){pause();seek(+d.startWalk)}
   if(el.id==='spaceMeet'){pause();seek(+current.result[current.active].at.toFixed(2))}
   if(el.id==='spaceTrails'){
-   trails=!trails;el.setAttribute('aria-pressed',String(trails));camera=-1;pause();seek(+$('spaceTime').value)
+   trails=!trails;el.setAttribute('aria-pressed',String(trails));camera=-1;caption(current.result[current.active].s);pause();seek(+$('spaceTime').value)
   }
   if(d.site!==undefined){current=plan.sites[d.site];camera=-1;list();panel()}
   if(d.take!==undefined){current.active=+d.take;camera=-1;panel()}

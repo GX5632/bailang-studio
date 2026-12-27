@@ -10,8 +10,11 @@ import {uuid,identify} from './cuts.js';
 import {startFromSet} from './continuity.js';
 import {castActors,timeLight} from './staging.js';
 import {dressProps} from './space-actions.js';
-import {directSpace,accessibleMarks} from './space-direct.js';
+import {directSpace,accessibleMarks,handMarks} from './space-direct.js';
 import {initialRecord} from './space-record.js';
+import {scoreScene,namedItems} from './shot-intent.js';
+import {roleNames,looseForms,surfaceNames} from './shot-props.js';
+import {distinguishForms} from './table-forms.js';
 import {canPerform,matches,interactionPlan,rememberInteraction} from './space-interactions.js';
 
 const k=rules.furnishingScale,rad=Math.PI/180;
@@ -104,7 +107,7 @@ function mount(need,objects,lookup,slots,key,usable=()=>true){
   const [x,y,z]=top.position.map(v=>v*h.size),[w,d]=top.usableXZ.map(v=>v*h.size);
   if(w<width||d<depth)continue;
   const horizontal=side?[side*.55,side*.95,0,-side*.5,-side*.95]:[0,.5,-.5,.95,-.95];
-  const positions=[0,.8,-.8].flatMap(v=>horizontal.map(u=>({a:x+u*(w-width)/2,b:z+v*(d-depth)/2})));
+  const positions=(need.reach?[.95,-.95,0]:[0,.8,-.8]).flatMap(v=>horizontal.map(u=>({a:x+u*(w-width)/2,b:z+v*(d-depth)/2})));
   // Fixed slots can miss a narrow free interval left by a hand-placed prop.
   // Also try the usable bounds and the projected edges of neighbours in
   // host-local coordinates. The same exact overlap test applies below.
@@ -122,6 +125,19 @@ function mount(need,objects,lookup,slots,key,usable=()=>true){
   const edges=[...xs].flatMap(a=>[...zs].map(b=>({a,b})));
   const cost=p=>Math.abs(p.a-x-side*(w-width)/2)+Math.abs(p.b-z);
   positions.push(...edges.sort((a,b)=>cost(a)-cost(b)));
+  if(need.marks?.length){
+   const scores=new Map();
+   for(const p of positions){
+    const wx=h.x+p.a*c+p.b*s,wz=h.z+p.b*c-p.a*s;
+    let best=Infinity;
+    for(const m of need.marks){
+     const d=Math.hypot(m.x-wx,m.z-wz);
+     best=Math.min(best,Math.abs(d-.56)+Math.max(0,d-.68)*4)
+    }
+    scores.set(p,best+(side&&(p.a-x)*side<0?2:0))
+   }
+   positions.sort((a,b)=>scores.get(a)-scores.get(b))
+  }
   // Keep a position in host-local metres, without sharing mutable prop state between scenes.
   if(saved?.host===h.origin&&(!side||side*(saved.a-x)>0))positions.unshift(saved);
   for(const {a,b} of positions){
@@ -155,23 +171,40 @@ function populate(s,scene,base,byId,notes,slots){
    count.set(r.id,n+1)
   }
  }
+ const roles=roleNames(scene.p,scene.wants);
+ const reach=name=>scene.beats?.find(b=>b.action==='hand'&&b.to===name);
+ const priority=name=>scene.p.drafts?.some(c=>c.target===name)?2:reach(name)?1:0;
+ const clear=name=>{const i=notes.indexOf('未匹配 · '+name);if(i>=0)notes.splice(i,1)};
+ const pending=[];
  for(const [id,w] of scene.wants){
   const existing=Object.values(s.items).filter(o=>!o.hide&&(lookup(o)?.id===id||o.name===w.word||!base&&o.name.endsWith(w.word)));
-  for(let j=existing.length;j<w.q;j++){
-   const prop=base&&mount(w,Object.values(s.items),lookup,slots,id+'#'+j);
-   if(prop){put(prop);continue}
-   notes.push(w.word+' · '+(!base?'需在原布景核对':w.row.placement.allowed.includes('wall')?'需墙面安装':'缺少可用台面'));
-   break
-  }
+  const names=roles.get(id)||[];
+  for(let j=existing.length;j<Math.max(w.q,names.length);j++)
+   pending.push({w,name:names[j],key:names[j]?id+'@'+names[j]:id+'#'+j})
  }
- if(base&&scene.doubles)for(const [name,row] of scene.doubles){
+ const forms=looseForms(scene.p,scene.doubles);
+ for(const [name,row] of scene.formChoices||[]){
+  if(row)forms.set(name,{word:name,row,q:1});else forms.delete(name)
+ }
+ if(base)for(const [name,w] of forms){
+  if(!pending.some(q=>q.name===name||q.w.word===name))pending.push({name,w,key:'proxy:'+name,proxy:true})
+ }
+ pending.sort((a,b)=>priority(b.name||b.w.word)-priority(a.name||a.w.word));
+ for(const {name,w,key,proxy} of pending){
   const visible=Object.values(s.items).filter(o=>!o.hide);
-  if(visible.some(o=>o.name===name||lookup(o)?.aliases?.includes(name)))continue;
-  const prop=mount({row},visible,lookup,slots,'standin:'+name);
-  if(!prop){notes.push(name+' · 替身缺少可用台面');continue}
-  prop.name=name;put(prop);
-  const i=notes.indexOf('未匹配 · '+name);if(i>=0)notes.splice(i,1);
-  notes.push(name+' · 白模替身为'+row.name+'，位置和外观待核对')
+  if(proxy&&namedItems(visible,name,scene.p,lookup).length)continue;
+  const label=name||w.word;
+  if(Object.keys(s.items).length>=50){notes.push(label+' · 物件容量不足');continue}
+  const gesture=reach(label),person=gesture&&visible.find(o=>o.name===gesture.actor&&['a','b'].includes(o.kind));
+  const marks=base&&person?handMarks(s.shell,visible,lookup,person):null;
+  const prop=base&&mount({...surfaceNames(w,scene.wants),reach:gesture,marks},visible,lookup,slots,key);
+  if(!prop){
+   notes.push(label+' · '+(!base?'需在原布景核对':w.row.placement.allowed.includes('wall')?'需墙面安装':'缺少可用台面'));continue
+  }
+  if(name)prop.name=name;
+  if(proxy)prop.standin=true;
+  put(prop);clear(label);
+  if(proxy)notes.push(name+' · 白模替身为'+w.row.name+'，位置和外观待核对')
  }
 }
 export function generateSite(plan,site){
@@ -179,7 +212,7 @@ export function generateSite(plan,site){
  const common=[...site.notes];
  const base=site.template||site.fixed?null:ground(site,byId,common,plan.casting);
  const preset=site.template?site.preset:locationOf('neutral');
- const templateOrigins=new Map(),slots=new Map(),finishes=new Map();
+ const templateOrigins=new Map(),slots=new Map(),finishes=new Map(),forms=new Map();
  const history=[];
  if(base&&site.scenes.some(t=>t.interaction)){
   const jobs=site.scenes.map(t=>t.interaction).filter(c=>c?.assetId);
@@ -189,12 +222,15 @@ export function generateSite(plan,site){
    if(same.length>1)same.forEach((o,i)=>o.name=o.name.slice(0,24)+' '+(i+1))
   }
  }
- return site.scenes.map(scene=>{
+ return site.scenes.map(source=>{
+  const score=scoreScene(source);
+  const scene={...source,beats:score.beats};
   const {p,n}=scene,notes=[...common,...scene.notes];
+  notes.push(...score.notes);
   if(site.fixed){
    const s=startFromSet(project,p,site.fixed);
    notes.push('沿用定版，人物站位与新增道具请在片场核对');
-   return {s,n,notes,scene}
+   return {s,n,notes,scene:source}
   }
   const s=createScene(preset);
   s.name=clean(p.place).slice(0,20)+' · '+String(n).padStart(2,'0');
@@ -229,12 +265,13 @@ export function generateSite(plan,site){
   }
   timeLight(s,{when:p.when,info:true});
   populate(s,scene,base,byId,notes,slots);
+  distinguishForms(s,forms);
   if(base)dressProps(s,scene,byId,finishes);
   const interaction=base?interactionPlan(s,scene,byId,history,notes,accessibleMarks):null;
   if(!base&&scene.interaction)notes.push('请在片场核对预置物件和动作');
   const options=directSpace(s,scene,byId,notes,project.story.brief?.ratio,interaction);
   const best=options.find(t=>t.first===scene.priority)||options[0];
-  const take={...best,n,scene,options};
+  const take={...best,n,scene:source,options};
   rememberInteraction(take,history);
   return take
  })
@@ -257,10 +294,8 @@ export function acceptSpaces(plan){
   delete p.drafts;p.link=s.uid;p.bindings=[];
   const items=Object.entries(s.items).filter(([,o])=>!o.hide);
   for(const name of p.props){
-   const matching=items.filter(([,o])=>{
-    const row=rowFor(plan.byId,o);
-    return row&&[o.name,row.name,...row.aliases||[]].includes(name)
-   });
+   const found=namedItems(items.map(([,o])=>o),name,p,o=>rowFor(plan.byId,o));
+   const matching=items.filter(([,o])=>found.includes(o)&&!['a','b','lamp'].includes(o.kind));
    if(matching.length===1&&!p.bindings.some(b=>b.item===matching[0][0]))p.bindings.push({name,type:'props',item:matching[0][0]})
   }
   project.scenes.push(structuredClone(s))
@@ -269,7 +304,7 @@ export function acceptSpaces(plan){
  const result=decode(JSON.stringify(project));
  for(const {n,scene} of added){
   const p=result.story.parts[n-1],s=result.scenes.find(t=>t.uid===p.link);
-  if(s.shell||s.template==='hall')s.rehearsal=initialRecord(s,p,plan.byId,scene.p.drafts?.length||s.setVersion)
+  if(s.shell||s.template==='hall')s.rehearsal=initialRecord(s,p,plan.byId,s.setVersion||scene.p.drafts)
  }
  return {project:result,first:added[0].n-1,count:added.length}
 }

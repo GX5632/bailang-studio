@@ -90,11 +90,21 @@ function actor(p,female,sit){
   axis.subVectors(b,a);piece.scale.y=axis.length();
   piece.position.lerpVectors(a,b,.5);piece.quaternion.setFromUnitVectors(up,axis.normalize())
  }
- const hipPoint=v(),ankle=v(),shoulder=v();
- p.pose=({seated:q,phase,stride,running,arm,reach=0,sideStep=0})=>{
+ const hipPoint=v(),ankle=v(),shoulder=v(),goal=v(),along=v(),bendOut=v(),rest=v();
+ p.pose=({seated:q,phase,stride,running,arm,touch,x,y,z,yaw,reach=0,sideStep=0})=>{
   const sway=Math.sin(phase)*stride,hop=stride*Math.sin(phase)**2;
   const hip=.93-.37*q+q*.45*(1/p.scale.y-1)+(running?.06:.025)*hop-.035*stride;
   upper.position.y=hip;upper.rotation.x=(running?.15:.04)*stride+.11*Math.sin(q*Math.PI)+.17*reach;
+  let touching=0;
+  if(touch&&arm>0){
+   const theta=yaw*Math.PI/180,dx=touch.x-x,dz=touch.z-z;
+   goal.set((dx*Math.cos(theta)-dz*Math.sin(theta))/p.scale.x,(touch.y-y+.05)/p.scale.y,
+    (dx*Math.sin(theta)+dz*Math.cos(theta))/p.scale.z);
+   if(goal.z>.04&&goal.z<1.1&&Math.abs(goal.x)<.56){
+    touching=goal.x>.06?1:-1;
+    upper.rotation.x+=arm*Math.max(.15,Math.min(.96,.46+goal.z*.65-(goal.y-.8)*.85))
+   }
+  }
   for(const {s,thigh,knee,shin,shoe,sleeve,elbow,wrist,hand} of sides){
    const step=s*sway,lift=Math.max(0,s*Math.cos(phase))*stride;
    const footZ=(1-q)*(.066*s*(1-stride)+step*(running?.36:.265))+q*.43;
@@ -105,22 +115,77 @@ function actor(p,female,sit){
    knee.position.set(.115*s,(hip+footY)/2+footZ*scale,footZ/2+(hip-footY)*scale);
    join(thigh,hipPoint,knee.position);join(shin,knee.position,ankle);
    shoe.position.set(.125*s,footY-.05,footZ+.049);
-   const raised=s<0?arm:0;
-   const swing=-step*(running?.92:.52);
+   const raised=!touch&&s<0?arm:0;
+   const swing=-step*(running?.92:.52)-(touching&&s!==touching ? .7*arm:0);
    const grip=s<0?reach:0;
    const angle=-.16+q*.38+swing+raised*1.52+grip*.37;
    const fore=.49+q*.58+swing+raised*1.69+(running?.64:.16)*stride+grip*.44;
-   shoulder.set(.186*s,hip+.45,.45*Math.sin(upper.rotation.x));
+   shoulder.set(.186*s,hip+.45*Math.cos(upper.rotation.x),.45*Math.sin(upper.rotation.x));
    elbow.position.set(s*(.236+.12*raised),shoulder.y-.25*Math.cos(angle),shoulder.z+.25*Math.sin(angle));
    hand.position.set(s*(.186+.2*raised),elbow.position.y-.303*Math.cos(fore),elbow.position.z+.303*Math.sin(fore));
-   hand.rotation.x=-fore;join(sleeve,shoulder,elbow.position);join(wrist,elbow.position,hand.position)
+   hand.rotation.x=-fore;
+   if(touching===s){
+    // Two rigid segments and a bent elbow. Clamp to the actor's reach, never stretch the arms.
+    rest.copy(hand.position).lerp(goal,arm);
+    along.subVectors(rest,shoulder);
+    const len=Math.min(.551,Math.max(.09,along.length()));
+    along.normalize();
+    hand.position.copy(shoulder).addScaledVector(along,len);
+    const near=(.25**2-.303**2+len*len)/(2*len);
+    bendOut.set(s*.35,-1,-.48);
+    bendOut.addScaledVector(along,-bendOut.dot(along)).normalize();
+    elbow.position.copy(shoulder).addScaledVector(along,near).addScaledVector(bendOut,Math.sqrt(Math.max(0,.25**2-near**2)));
+    hand.rotation.x=-fore*(1-arm)-1.45*arm
+   }
+   join(sleeve,shoulder,elbow.position);join(wrist,elbow.position,hand.position)
   }
  };
  p.pose({seated:+!!sit,phase:0,stride:0,running:false,arm:0});
  shade(p,.86,.56,.029)
 }
-export function model(type,sit=false,clearTop=false){
+export function model(type,sit=false,clearTop=false,formIndex=0){
  const p=new T.Group();
+ if(type.startsWith('form_')){
+  const paper=0xf7f0d8,edge=0x607589,base=0xabc0be;
+  switch(type.slice(5)){
+   case 'sheet':
+    box(p,paper,0,.003,0,.22,.006,.16);
+    for(let i=0;i<4;i++)box(p,0xc4bead,-.021,.0061,i*.022-.046,.14,.0002,.003);
+    break;
+   case 'folio':
+    box(p,edge,0,.017,0,.18,.034,.25,.004);box(p,paper,.004,.017,0,.173,.026,.242);
+    box(p,paper,0,.0346,-.057,.1,.0008,.033);break;
+   case 'cloth':
+    for(let j=0;j<3;j++)box(p,j===1?edge:base,0,.006+j*.0115,0,.24-j*.006,.012,.17-j*.005,.005);
+    break;
+   case 'vessel':{
+    const profile=[[0,0],[.059,0],[.064,.01],[.094,.048],[.11,.1],[.102,.1],[.087,.05],[.054,.014],[0,.014]];
+    shape(p,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),32),base,0,0,0);break
+   }
+   case 'bottle':
+    tube(p,edge,0,.09,0,.045,.18);tube(p,base,0,.203,0,.024,.054);tube(p,ink,0,.23,0,.027,.02);
+    tube(p,paper,0,.09,0,.0451,.068);break;
+   case 'rod':beam(p,wood,[-.11,.009,0],[.11,.009,0],.009);break;
+   case 'block':box(p,edge,0,.032,0,.145,.064,.106,.006);box(p,base,0,.066,0,.15,.018,.11,.003);break;
+   case 'sign':box(p,edge,0,.008,0,.21,.016,.075,.003);box(p,paper,0,.087,0,.2,.146,.008,.003);break
+  }
+  if(formIndex){
+   const count=(formIndex-1)%5+1,band=Math.floor((formIndex-1)/5);
+   const color=[0x486785,0xc98445,0x629478,0x775684,0x914855][(formIndex-1)%5];
+   for(let j=0;j<count;j++){
+    const x=(j-(count-1)*.5)*.019;
+    if(type==='form_sign')box(p,color,x,.115,.0043,.012,.047,.001);
+    else if(type==='form_vessel'||type==='form_bottle'){
+     if(type==='form_bottle')tube(p,color,0,.073+.008*j,0,.0456,.004);
+     else shape(p,new T.TorusGeometry(.094+j*.0024,.0018,6,32),color,0,.049+j*.008,0).rotation.x=Math.PI/2
+    }else{
+     const [y,z]=({form_sheet:[.006,.068],form_folio:[.034,.111],form_cloth:[.035,.065],form_block:[.075,.036],form_rod:[.018,0]})[type];
+     box(p,color,x,y+.001,z-band*.002,.011,.002,type==='form_rod'?.013:.022)
+    }
+   }
+  }
+  return p
+ }
  if(type==='a'||type==='b')actor(p,type==='a',sit);
  if(type.startsWith('unit:'))buildUnit(p,type.slice(5));else furniture(p,type);
  if(type==='hallStair')landing(p);

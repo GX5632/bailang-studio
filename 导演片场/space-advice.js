@@ -1,9 +1,12 @@
 import {library} from './space-intent.js';
 import {zones} from './layout-search.js';
+import {allowed,absent,offsetLine,propEvidence} from './shot-intent.js';
+import {formRequest} from './shot-props.js';
+import {formNames} from './table-forms.js';
 
 
 function material(site){
- return {place:site.title,scenes:site.scenes.map(({n,p,lines})=>({scene:n,time:p.when,actors:p.people,lines,props:p.props,shots:p.drafts?.map((c,i)=>({shot:i+1,subject:c.target,action:c.description,camera:c.intention}))}))}
+ return {place:site.title,scenes:site.scenes.map(({n,p,lines})=>({scene:n,time:p.when,actors:p.people.filter(a=>allowed(p,a)),lines,props:p.props.filter(a=>allowed(p,a)),blocking:p.info?.blocking,shots:p.drafts?.map((c,i)=>({shot:i+1,subject:c.target,lines:offsetLine(p,c).map(n=>n+1),sec:c.sec,action:c.description,camera:c.intention,plays:c.plays}))}))}
 }
 export function spatialPrompt(site,rows){
  const options=library.groups.filter(g=>!g.id.includes('street')).map(g=>[g.id,g.name,g.variants.map(v=>[v.v,[...new Set(v.items.map(o=>o.id))]])]);
@@ -15,6 +18,7 @@ export function spatialPrompt(site,rows){
   '组合清单每种配置给出[配置名,包含的物件编号]，第一组不能使用near或far。needs只写能准确匹配的实物，不要臆造编号，不把不同实物重复映射到一个编号。每个演员最多一条起始cue，该行必须逐字出现演员名；target只能是本场needs或已选组合中的编号。无合适线索留空。固定陈设尽量用组合。',
   '有shots时，每场另加 doubles 和 beats 两个数组。doubles 是镜头主体缺模型时的桌面白模替身，格式 [{"name":"props里的原名","id":"桌面单件编号"}]。仅给分镜明确拍到的桌面小道具找形态近似的替身，按名字区分同类物件，不与needs重复。不可用人物代物，不为墙面或固定设施配桌面替身。无合适形态留空。',
   'beats 是按本场分镜顺序编排的可执行表演，格式 [{"shot":1,"actor":"出场原名","action":"hand","to":"朝向或走近的目标"}]。以shots的可见动作和本场原文为据；每镜每人至多一个动作。走向目的地用walk，转身对视用turn，伸手、取放、展示等用hand。to严格用本场演员原名、道具原名、已选家具单件编号、door或window。hand可以不填目标。只写真正发生的动作，进门由cue处理，静止不用写。不得编造移动。无分镜则两个数组为空。',
+  '优先沿用原镜 plays 和节奏，beats 只能用该镜 lines 中同一动作句的演员与目标，不重复排演反应镜。若库中没有近似实物且动作明确放在台面上，doubles 可用 shape 代替 id，限 '+formNames+'，分别为纸片、册页、折叠织物、敞口容器、瓶、细长件、小盒、立牌。保持同类不同名道具各自独立。不能把手持物或墙面布景落在桌上。',
   '格式 {"reason":"一句话","groups":[{"id":"组合编号","variant":"配置","zone":"back","yaw":0}],"scenes":[{"scene":1,"needs":[{"line":2,"word":"物件原文","id":"单件编号","q":1,"zone":"auto","support":""}],"cues":[{"line":3,"actor":"原名","entry":false,"target":"单件编号"}]}]}。yaw 取 0、90、180、270。zone 取 '+JSON.stringify(zones),
   '预制组合 '+JSON.stringify(options),'单件 '+JSON.stringify(rows.map(r=>[r.id,r.name,r.placement.allowed])),
   '剧本资料 '+JSON.stringify(material(site))
@@ -43,24 +47,29 @@ export function applyAdvice(text,site,byId){
    const text=evidence(a.line,a.word),row=byId.get(a.id);
    check(row&&Number.isInteger(a.q)&&a.q>=1&&a.q<=9&&zone(a.zone)&&(!a.support||byId.has(a.support)),'场 '+s.n+' 第 '+Number(a.line)+' 行的单件、支承物编号或分区无效');
    const old=wants.get(a.id);
+   if(!allowed(s.p,a.word)||!allowed(s.p,row.name)||!text.split(/[。，；！？,;]/).some(t=>t.includes(a.word)&&!absent.test(t))){
+    notes.push(a.word+' · 与在场证据冲突，未新增');continue
+   }
    wants.set(a.id,{row,text,line:a.line,word:a.word,q:Math.max(a.q,old?.q||0),zone:a.zone==='auto'?old?.zone:a.zone,support:a.support||old?.support});
    const i=notes.indexOf('未匹配 · '+a.word);if(i>=0)notes.splice(i,1)
   }
   const cues=proposal.cues.map(a=>{
-   evidence(a.line,a.actor);
+   const t=evidence(a.line,a.actor);
+   check(allowed(s.p,a.actor)&&(!a.entry||t.split(/[。，；！？,;]/).some(q=>q.includes(a.actor)&&!absent.test(q)&&/进门|推门|走进|冲进|跑进|跨进|进屋|走入|进来|进入|入内|入场/.test(q))),'演员进场缺少依据');
    check(s.p.people.includes(a.actor)&&typeof a.entry==='boolean'&&(!a.target||wants.has(a.target)||groups.some(g=>library.groups.find(t=>t.id===g.id).variants.find(v=>v.v===g.variant).items.some(o=>o.id===a.target))),'场 '+s.n+' 第 '+Number(a.line)+' 行的演员或走位目标无效');
    return {actor:a.actor,entry:a.entry,target:a.target,line:a.line}
   });
   const drafts=s.p.drafts||[],doubles=new Map(),beats=[];
   for(const d of Array.isArray(proposal.doubles)?proposal.doubles.slice(0,40):[]){
    if(!s.p.props.includes(d?.name)||!drafts.some(c=>c.target===d.name))continue;
-   const row=byId.get(d.id);
+   if(!propEvidence(s.p,d.name).length)continue;
+   const row=d.shape?formRequest(s.p,d.name,d.shape)?.row:byId.get(d.id);
    if(row?.placement.allowed.includes('table')&&row.category==='prop')doubles.set(d.name,row);
    else notes.push(d.name+' · 没有可用的桌面替身')
   }
   for(const b of Array.isArray(proposal.beats)?proposal.beats.slice(0,120):[]){
    if(!Number.isInteger(b?.shot)||!drafts[b.shot-1]||!s.p.people.includes(b.actor)||!['turn','walk','hand'].includes(b.action)||beats.some(a=>a.actor===b.actor&&a.shot===b.shot))continue;
-   beats.push({shot:b.shot,actor:b.actor,action:b.action,to:typeof b.to==='string'?b.to:''})
+   beats.push({shot:b.shot,actor:b.actor,action:b.action,to:typeof b.to==='string'?b.to:'',phase:b.phase})
   }
   return {...s,beats,doubles,local:s.local||s.wants,localNotes:s.localNotes||s.notes,notes,wants,cues}
  });

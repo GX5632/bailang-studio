@@ -100,7 +100,7 @@ export function createKeyTools({get,displayName,choose,change,seek,play,time,spa
  }
  function apply(kind){
   const issue=canApply();if(issue)return toast(issue);
-  change(()=>{if(kind)chosen[0].action=kind;else delete chosen[0].action});
+  change(()=>{delete chosen[0].touch;if(kind)chosen[0].action=kind;else delete chosen[0].action});
   if(kind)toast(actionNames(target())[kind]+' · '+round(chosen[1].time-chosen[0].time)+' 秒')
  }
  function drop(){
@@ -120,7 +120,7 @@ export function createKeyTools({get,displayName,choose,change,seek,play,time,spa
   if(!chosen.length)return;
   copyKind=kind();copy=chosen.map((k,i)=>{
    const item={...k,time:round(k.time-chosen[0].time)};
-   if(!chosen.includes(keys()[keys().indexOf(k)+1]))delete item.action;
+   if(!chosen.includes(keys()[keys().indexOf(k)+1])){delete item.action;delete item.touch}
    return item
   });toast('已复制 '+copy.length+' 个关键帧')
  }

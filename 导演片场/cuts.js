@@ -1,4 +1,5 @@
 import {indexAssets,readIndex} from './registry.js';
+import {readPlay} from './shot-intent.js';
 import {readRelay} from './relay.js';
 import {round,shotStart} from './motion.js';
 
@@ -67,6 +68,7 @@ export function copyPlanning(shot){
  const out={};
  for(const key of ['uid','name','sec','mm','beat','beatId','note','framing','description','target','dialogue','intention','refs'])
   if(shot[key]!==undefined)out[key]=shot[key];
+ if(shot.plays)out.plays=structuredClone(shot.plays);
  return out
 }
 export function detachPart(p,s){
@@ -87,6 +89,10 @@ export function readPlanning(raw,project,validName){
   to.uid=unique(from.uid);
   for(const key of ['dialogue','intention'])if(from[key]!==undefined){check(typeof from[key]==='string');to[key]=from[key]}
   if(from.refs!==undefined){check(Array.isArray(from.refs));to.refs=from.refs.map(id)}
+  if(from.plays!==undefined){
+   check(Array.isArray(from.plays)&&from.plays.length<=12);
+   to.plays=from.plays.map(b=>readPlay(b,check))
+  }
   if(from.inSec!==undefined||from.outSec!==undefined){
    const a=from.inSec??0,b=from.outSec??to.sec;
    check(Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b<=to.sec&&round(b-a)>=.1);

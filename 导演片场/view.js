@@ -4,7 +4,7 @@ import {stateAt} from './prop-state.js';
 import {visibilityProbe} from './visibility.js';
 import {localBounds} from './walk-report.js';
 import {dimensions} from './format.js';
-import {sample,itemPose,movesAtTime} from './motion.js';
+import {sample,itemPose,movesAtTime,beforeEntrance} from './motion.js';
 import {catalog} from './catalog.js';
 import * as T from 'three';
 import {createLamp,applyLamp,applySun} from './lighting.js';
@@ -77,6 +77,12 @@ export function setup(canvas){
   for(const [id,o] of Object.entries(scene.items)){
    if(o.hide)continue;
    const g=objects.get(id);
+   if(g&&o.enterWithWalk){
+    const show=!beforeEntrance(o,t);
+    if(g.visible!==show)renderer.shadowMap.needsUpdate=true;
+    g.visible=show;
+    if(id===scene.sel)mark.userData.show=mark.visible=show
+   }
    if(g&&o.states)appearance(g,stateAt(o,t));
    if(!movesAtTime(scene.items,id))continue;
    if(g){
@@ -137,14 +143,14 @@ export function setup(canvas){
   if(setKey!==(data.shell?JSON.stringify(data.shell):data.location))switchSet(data.location,preview,data.shell);
   const list=data.items,shot=data.shots[data.at];
   for(const [id,g] of objects){
-   if(!list[id]||g.userData.clearTop!==list[id].clearTop||g.userData.kind!==list[id].kind||g.userData.box!==list[id].box||g.userData.sit!==list[id].sit){
+   if(!list[id]||g.userData.formIndex!==list[id].formIndex||g.userData.clearTop!==list[id].clearTop||g.userData.kind!==list[id].kind||g.userData.box!==list[id].box||g.userData.sit!==list[id].sit){
     release(g);objects.delete(id)
    }
   }
   for(const [id,o] of Object.entries(list)){
    let g=objects.get(id);
    const prop=o.kind==='atom'||o.kind==='phone';
-   if(!g){g=prop?new T.Group():o.kind==='lamp'?createLamp(o.box):model(o.kind,o.sit,o.clearTop);objects.set(id,g);world.add(g);g.userData={id,clearTop:o.clearTop,sit:o.sit,kind:o.kind,box:o.box}}
+   if(!g){g=prop?new T.Group():o.kind==='lamp'?createLamp(o.box):model(o.kind,o.sit,o.clearTop,o.formIndex);objects.set(id,g);world.add(g);g.userData={id,formIndex:o.formIndex,clearTop:o.clearTop,sit:o.sit,kind:o.kind,box:o.box}}
    if(prop)appearance(g,o);
    g.position.set(o.x,o.y,o.z);g.rotation.y=o.yaw*rad;g.visible=!o.hide;applyScale(g,o);
    if(g.pose&&!movesAtTime(list,id))g.pose(sample(o,0));

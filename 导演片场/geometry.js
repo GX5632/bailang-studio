@@ -17,11 +17,16 @@ function beam(p,c,a,b,r,r2=r){
  const o=shape(p,new T.CylinderGeometry(r2,r,len,16),c,...u.clone().lerp(t,.5).toArray());
  o.quaternion.setFromUnitVectors(v(0,1,0),t.sub(u).normalize());return o
 }
-const soft=document.createElement('canvas');soft.width=soft.height=128;
-const ctx=soft.getContext('2d'),grad=ctx.createRadialGradient(64,64,1,64,64,64);
-grad.addColorStop(0,'#211813ac');grad.addColorStop(.55,'#31251b4a');grad.addColorStop(1,'#21110a00');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
-const shadowMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(soft),transparent:true,depthWrite:false});
-function shade(p,w,d,y=.009){const o=add(p,new T.Mesh(new T.PlaneGeometry(w,d),shadowMat),0,y,0);o.rotation.x=-Math.PI/2}
+let shadowMat;
+function shade(p,w,d,y=.009){
+ if(!shadowMat){
+  const soft=document.createElement('canvas');soft.width=soft.height=128;
+  const ctx=soft.getContext('2d'),grad=ctx.createRadialGradient(64,64,1,64,64,64);
+  grad.addColorStop(0,'#211813ac');grad.addColorStop(.55,'#31251b4a');grad.addColorStop(1,'#21110a00');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
+  shadowMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(soft),transparent:true,depthWrite:false})
+ }
+ const o=add(p,new T.Mesh(new T.PlaneGeometry(w,d),shadowMat),0,y,0);o.rotation.x=-Math.PI/2
+}
 const ivory=0xe6dfd3,wood=0xba9471,dark=0x685343,ink=0x47474a,sage=0x749183;
 function plant(p,x,y,z,k){
  const a=group(p,x,y,z);a.scale.setScalar(k);

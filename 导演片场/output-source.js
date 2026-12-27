@@ -20,7 +20,9 @@ function fingerprint(s,type,shot){
  for(const [id,o] of Object.entries(poses)){
   if(o.hide)continue;
   const row=[id,...pick(o,geometry)];
+  if(o.formIndex)row.push('form',o.formIndex);
   if(video)row.push(...pick(o,['keys','moves','states']));
+  if(video&&o.enterWithWalk)row.push('enterWithWalk');
   if(o.kind==='lamp')lamps.push([...row,...pick(o,rig)]);
   else if(actor(o)){if(video||type==='分镜')people.push(row)}
   else objects.push(row)
