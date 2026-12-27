@@ -19,8 +19,26 @@ const actions={
 };
 export const actLabels={walk:'走近',turn:'转向',hand:'示意'};
 const landmark=t=>/窗边|窗前|窗旁|窗台|窗外|窗下|窗口/.test(t)?'window':/入口|门口|门边|门前|门旁|门外/.test(t)?'door':'';
-const namesIn=(list,t)=>list.filter(n=>t.includes(n)).sort((u,v)=>t.indexOf(u)-t.indexOf(v)||v.length-u.length);
+const namesIn=(list,t)=>list.filter(n=>n&&t.includes(n)).sort((u,v)=>t.indexOf(u)-t.indexOf(v)||v.length-u.length);
 const phaseFor=t=>/突然|猛地|迅速|立刻|急忙|飞快/.test(t)?'early':/停顿|片刻|迟疑|犹豫|半晌|终于|缓缓/.test(t)?'late':'middle';
+// Bind performer and object to the same predicate for both model checks and local inference.
+// A name after the verb cannot by itself supply an extra performer or reverse the gaze.
+function clauseEvents(p,q){
+ if(absent.test(q))return [];
+ const actor=namesIn(p.people,q)[0];
+ if(!actor||!allowed(p,actor))return [];
+ const rest=q.slice(q.indexOf(actor)+actor.length);
+ const hits=Object.entries(actions).map(([action,re])=>({action,m:re.exec(rest)})).filter(e=>e.m).sort((a,b)=>a.m.index-b.m.index);
+ if(!hits.length)return [];
+ const lead=rest.slice(0,hits[0].m.index);
+ if(/被|要求|吩咐|命令|请求|嘱咐|示意|催促|让|劝说|看见|看到/.test(lead))return [];
+ return hits.map(({action,m},k)=>{
+  const after=rest.slice(m.index+m[0].length,hits[k+1]?.m.index);
+  const before=rest.slice(k?hits[k-1].m.index+hits[k-1].m[0].length:0,m.index);
+  const prep=before.match(/(?:把|将|朝着?|对着|向)(.+)$/)?.[1]||'';
+  return {actor,action,verb:m[0],phrase:prep+' '+after}
+ })
+}
 export function readPlay(b,check){
  check(b&&typeof b.actor==='string'&&b.actor.length>0&&b.actor.length<=28&&typeof b.to==='string'&&b.to.length<=60&&
   typeof b.ref==='string'&&/^[\w-]{1,80}$/.test(b.ref)&&Object.hasOwn(actions,b.action)&&typeof b.action==='string'&&
@@ -36,9 +54,9 @@ export function cueFor(p,c,b,wants){
  const i=offsetLine(p,c).find(i=>{
   const t=p.lines[i];
   if(!physicalLine(t)||t===p.head||b.ref&&p.lineIds[i]!==b.ref||b.line!==undefined&&b.line!==i+1)return false;
-  return clauses(t).some(q=>q.includes(b.actor)&&!absent.test(q)&&actions[b.action].test(q)&&
-   (!to||(['window','door'].includes(to)?landmark(q)===to:
-    (need||p.people.includes(to)||p.props.includes(to))&&q.includes(word))))
+  return clauses(t).some(q=>clauseEvents(p,q).some(e=>e.actor===b.actor&&e.action===b.action&&
+   (!to?!namesIn([...p.props,...p.people],e.phrase).length:['window','door'].includes(to)?landmark(e.phrase)===to:
+    (need||p.people.includes(to)||p.props.includes(to))&&e.phrase.includes(word))))
  });
  if(i===undefined)return;
  return {actor:b.actor,to:word,action:b.action,ref:p.lineIds[i],phase:['early','middle','late'].includes(b.phase)?b.phase:phaseFor(p.lines[i])}
@@ -68,18 +86,12 @@ export function scoreScene(scene){
    if(!physicalLine(line)||line===p.head||inferred.has(ref))continue;
    inferred.add(ref);
    for(const q of clauses(line)){
-    if(absent.test(q))continue;
-    const actor=namesIn(p.people,q)[0];
-    if(!actor||!allowed(p,actor))continue;
-    const rest=q.slice(q.indexOf(actor)+actor.length);
-    const events=Object.entries(actions).map(([action,re])=>({action,m:re.exec(rest)})).filter(e=>e.m).sort((u,v)=>u.m.index-v.m.index);
-    for(const [k,{action,m}] of events.entries()){
+    for(const {actor,action,verb,phrase} of clauseEvents(p,q)){
      if(all.some(b=>b.ref===ref&&b.actor===actor&&b.action===action))continue;
-     const phrase=rest.slice(m.index+m[0].length,events[k+1]?.m.index);
      const named=namesIn(pool.filter(n=>n!==actor),phrase)[0];
-     const to=named||landmark(phrase)||(action==='hand'?namesIn(p.props,rest.slice(0,m.index))[0]:'')||'';
+     const to=named||landmark(phrase);
      if((!to&&action!=='hand')||to&&!allowed(p,to))continue;
-     const target=shots.findIndex(t=>offsetLine(p,t).includes(j)&&t.description?.includes(m[0])&&t.description.includes(actor));
+     const target=shots.findIndex(t=>offsetLine(p,t).includes(j)&&t.description?.includes(verb)&&t.description.includes(actor));
      push(target>=0?target:i,{actor,to,action,ref,phase:phaseFor(q)},'source')
     }
    }

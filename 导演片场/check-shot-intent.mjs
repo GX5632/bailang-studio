@@ -11,6 +11,7 @@ import {decompose} from './pipeline.js';
 import {itemsAt,sample,shotStart} from './motion.js';
 import {reviewCut} from './space-framing.js';
 import {shotEvidence} from './shot-review.js';
+import {scoreScene} from './shot-intent.js';
 import {planReflow} from './space-reflow.js';
 import {shotProtected} from './space-record.js';
 import {stageIO} from './check-stage-io.mjs';
@@ -20,6 +21,15 @@ import {model} from './set.js';
 import {Box3,Vector3} from 'three';
 
 const file=p=>new URL(p,import.meta.url);
+// One source clause, two names and several predicates. A reversed cue must not create a reciprocal action.
+const readCues=(line,plays=[])=>scoreScene({p:{people:['店员','旅客'],props:['钥匙','房卡'],lineIds:['one'],lines:[line],
+ drafts:[{refs:['one'],plays}]},wants:new Map()}).beats.map(b=>[b.actor,b.action,b.to]);
+assert.deepEqual(readCues('店员望向旅客并拿起钥匙。',[
+ {actor:'旅客',action:'turn',to:'店员'},{actor:'店员',action:'turn',to:'钥匙'},{actor:'店员',action:'hand',to:''}
+]),[['店员','turn','旅客'],['店员','hand','钥匙']]);
+assert.deepEqual(readCues('旅客将房卡放下，店员转向旅客。'),[['旅客','hand','房卡'],['店员','turn','旅客']]);
+assert.deepEqual(readCues('店员要求旅客拿起钥匙。'),[]);
+assert.deepEqual(readCues('旅客抬手。'),[['旅客','hand','']]);
 const manifest=JSON.parse(fs.readFileSync(file('../本地双端/data/objects/models/releases/'+library.release+'/manifest.json')));
 const rows=manifest.assets.filter(a=>!a.testOnly).map(a=>({...a,ref:{release:library.release,id:a.id,rev:a.rev,sha:a.sha256}}));
 const lines=['第1场 小餐厅 内 日','△ 餐桌上摊着青纹样片和银纹样片。阿岚独自等待。','△ 乔远推门走进来。','△ 阿岚犹豫片刻伸手按住青纹样片。','△ 乔远望向阿岚。','乔远：寄存的印章呢？','△ 阿岚并没有拿起印章。'];
