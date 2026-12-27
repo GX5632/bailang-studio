@@ -12,6 +12,8 @@
 
 [下载 Windows 免安装版](https://github.com/a13608605342/bailang-studio/releases/download/v0.1.0-preview.1/bailang-windows-preview.zip)　·　[看 30 秒演示](https://github.com/a13608605342/bailang-studio/releases/download/v0.1.0-preview.1/bailang-30s.mp4)　·　[三分钟上手](#试排两场戏)　·　[认领任务](#一起做百浪)　·　[使用许可](#使用许可)
 
+[产品总纲](百浪总纲.md) · [空间设计与研发顺序](导演片场/研发路线.md) · [开发接手指南](开发接手指南.md)
+
 ## 一场戏，两种剪法
 
 《赴约》的第一个镜头是全景。小孟走进餐厅，在桌边停了下来。下一镜，你想先拍什么？
