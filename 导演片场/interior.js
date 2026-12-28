@@ -159,6 +159,7 @@ function cafe(p){
   ball(p,0xffdaa0,j*1.884,2.274,-1.99,.138,.078,.138)
  }
 }
+import {shellEntry} from './landmarks.js';
 export function shellRoom(p,{w,d,h,door,window:glass}){
  const wall=0xdde1e2,frame=0x79716b;
  box(p,0xbeb5a8,0,-.085,0,w,.16,d);
@@ -166,9 +167,10 @@ export function shellRoom(p,{w,d,h,door,window:glass}){
  const back=(x,y,width,height)=>box(p,wall,x,y,-d/2,width,height,.12);
  if(door){
   const a=door==='left'?-.5*w+1:.5*w-1;
-  back((a-.5-w/2)/2,h/2,w/2+a-.5,h);
-  back((a+.5+w/2)/2,h/2,w/2-a-.5,h);
-  const opening=2.2,entrance=group(p,a,0,-d/2);
+  const half=shellEntry.width/2;
+  back((a-half-w/2)/2,h/2,w/2+a-half,h);
+  back((a+half+w/2)/2,h/2,w/2-a-half,h);
+  const opening=shellEntry.height,entrance=group(p,a,0,-d/2);
   entrance.name='shellEntrance';entrance.userData.opening=opening;
   back(a,(h+opening)/2,1,h-opening);
   for(const s of [-1,1])box(entrance,frame,.52*s,opening/2,0,.06,opening,.19);

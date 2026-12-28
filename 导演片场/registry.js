@@ -1,4 +1,5 @@
 import {unitKinds} from './atlas.js';
+import {readDesign} from './design-record.js';
 import {formRows} from './table-forms.js';
 const uuid=()=>crypto.randomUUID();
 export const kinds=['a','b','box','plant','bench','bag','car','lamp','officeDesk','cafeTable','chair','table','letter','sofa','lectern','pupil','report','monitor','cup','chiefDesk','divider','phone','blueEnvelope','hallStair',...unitKinds,...formRows.map(r=>r.kind)];
@@ -41,7 +42,9 @@ export function readIndex(raw,project,unique){
    return row
   });
   if(r.selected!==''&&!versions.some(v=>v.uid===r.selected))fail();
-  return {uid:unique(r.uid),kind:r.kind,name:r.name,versions,selected:r.selected}
+  const row={uid:unique(r.uid),kind:r.kind,name:r.name,versions,selected:r.selected};
+  if(r.design!==undefined)row.design=readDesign(r.kind,r.design);
+  return row
  });
  const ref=(v,kind)=>{if(byId.get(v)!==kind)fail();return v};
  const sets=new Set();

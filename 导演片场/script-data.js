@@ -1,4 +1,5 @@
 import {chapter} from './episodes.js';
+import {readObservations} from './design-record.js';
 import {forms} from './table-forms.js';
 import {inheritParts} from './part-match.js';
 export const example='第 1 场  普通教室  内  黄昏\n人物：林夏、周屿\n道具：书包、信封\n\n△ 下课铃响，林夏把一封信塞进书包。\n周屿：你明天还来吗？\n林夏（低声）：也许吧。\n△ 她拉上拉链，望向窗外。\n\n第 2 场  学校走廊  内  傍晚\n人物：林夏、周屿\n\n△ 林夏背着书包停在楼梯口。\n周屿：等等，你的信。\n\n第 3 场  现代街道  外  夜\n人物：林夏\n道具：信封\n\n△ 林夏沿街走远，手里攥着信封。';
@@ -25,7 +26,8 @@ export function breakdown(text,old=[],parsed=''){
  function addLine(line){
   if(peopleTag.test(line)){
    castListed.add(part);
-   part.people.push(...list(line.replace(peopleTag,'')).flatMap(n=>n.split(/\s+/)).filter(n=>n!=='无'))
+   const names=line.replace(peopleTag,'').replace(/[（(]([^()（）]*)[）)]/g,(all,t)=>/岁|身高|厘米|公分|年级|学生|男|女|年龄|cm|\d米/i.test(t)?'':all);
+   part.people.push(...list(names).flatMap(n=>n.split(/\s+/)).filter(n=>n!=='无'))
   }else if(propsTag.test(line)){
    propsListed.add(part);
    part.props.push(...list(line.replace(propsTag,'')).filter(n=>n!=='无'))
@@ -95,6 +97,10 @@ export function readStory(story){
     return out
    });
    if(v.proposal!==undefined)info.proposal=str(v.proposal);
+   if(v.spatial!==undefined){
+    info.spatial=readObservations(v.spatial,row.lines);
+    valid(Array.isArray(v.spatial)&&v.spatial.length<=32)
+   }
    row.info=info
   }
   return row

@@ -9,3 +9,6 @@ export const hall={
  furniture:{bench:[2,.96,.61],plant:[1.54,1.96,1.43],bag:[.4,.55,.32]}
 };
 export const templateBounds=s=>s.shell||(s.template==='hall'?hall:null);
+// Shared by the renderer and the preflight report. A facade isn't an opening.
+export const solidRear=t=>!!t?.open&&/庭院|宫墙|校门/.test(t.shell);
+export const shellEntry={height:2.2,width:1};

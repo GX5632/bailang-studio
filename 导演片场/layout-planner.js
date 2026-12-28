@@ -7,6 +7,7 @@ import {assets,loadAtom,loaded} from './atoms.js';
 import {catalog,locationOf} from './catalog.js';
 import {createScene,pointAt} from './project.js';
 import {castActors,stageDrafts,timeLight} from './staging.js';
+import {castDesign} from './cast-design.js';
 import {cameraAt} from './camera-motion.js';
 import {itemsAt,route} from './motion.js';
 import {logEvent} from './diagnostics.js';
@@ -79,7 +80,8 @@ function studio(shell,name){
  return s
 }
 const labels={simple:'简约',basic:'基础',full:'完整',single:'单人床',double:'双人床','2seat':'双人沙发'};
-export function layoutDialog({scene,time,parts=[],apply,render,ratio=16/9}){
+export function layoutDialog({scene,time,project,parts=[],apply,render,ratio=16/9}){
+ const design=project?.story?castDesign(project):undefined;
  const d=document.createElement('dialog');d.id='layoutStudio';
  d.innerHTML='<div class="planHead"><strong>空间装配</strong><span>最多 6 组 · 先预览再放入片场</span><button id="planAI">AI 布景</button><button id="planClose">关闭</button></div>'+
  '<div id="planTray"><div id="planChips"></div><button id="planPlus">＋ 添加组合</button><button id="planRemove">移除本组</button></div>'+
@@ -182,7 +184,7 @@ export function layoutDialog({scene,time,parts=[],apply,render,ratio=16/9}){
     if(part){
      s.name='第 '+(parts.indexOf(part)+1)+' 场 · '+part.place.slice(0,17);
      s.uid=crypto.randomUUID();
-     castActors(s,part);
+     castActors(s,part,design);
      if(members.length+Object.keys(s.items).length>50)throw Error('加入演员后超过 50 个对象，请减少组合');
      timeLight(s,{when:part.when,info:true});
      if(part.drafts?.length)stageDrafts(s,{drafts:structuredClone(part.drafts)},ratio)

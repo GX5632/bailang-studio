@@ -7,7 +7,8 @@ import {validName} from './project.js';
 import {esc} from './desk.js';
 import {lights,blocks,createPlan,partText} from './direction.js';
 import {advise} from './models.js';
-import {stageDrafts,timeLight} from './staging.js';
+import {stageDrafts,timeLight,castActors} from './staging.js';
+import {castDesign} from './cast-design.js';
 import {identify} from './cuts.js';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id),n=i=>String(i+1).padStart(2,'0');
@@ -52,6 +53,7 @@ export function replaceLayout(old,layout,part){
 }
 export function setsPage({root,project,initial,partIndex,draw,open,replace,create,toast,script,mode='script'}){
  const parts=project.story?.parts||[];
+ const design=parts.length?castDesign(project):undefined;
  let target=mode==='studio'?'s'+project.active:mode==='browse'||!parts.length?'new':'p'+partIndex;
  let page=0;const limit=20;
  let selection=initial,category='',term='',scene,cam=0,custom=false,compare=false;
@@ -85,7 +87,7 @@ export function setsPage({root,project,initial,partIndex,draw,open,replace,creat
   $('previewNew').classList.toggle('on',!compare);$('previewOld').classList.toggle('on',compare);
   $('hubLight').disabled=compare&&!!o;
   const next=o&&compare?replaceLayout(o,scene,linkedPart()):structuredClone(scene);
-  if(!o&&part()?.drafts?.length)stageDrafts(next,structuredClone(part()),aspect(project.story?.brief?.ratio));
+  if(!o&&part()?.drafts?.length)stageDrafts(next,structuredClone(part()),aspect(project.story?.brief?.ratio),false,undefined,design);
   cam=Math.min(cam,next.shots.length-1);
   draw(next,cam,$('hubPreview'),640,'original',aspect(project.story?.brief?.ratio),false);
   $('hubShots').innerHTML=next.shots.map((c,i)=>`<button class="${i===cam?'on':''}" title="${esc(c.name)}" data-view="${i}">${n(i)}</button>`).join('');
@@ -101,6 +103,10 @@ export function setsPage({root,project,initial,partIndex,draw,open,replace,creat
  function safePreview(){try{preview();$('applySet').disabled=false}catch(e){$('hubWarn').textContent=e.message;$('applySet').disabled=true}}
  function rebuild(){
   scene=furnished(selection,$('hubKit').value);custom=false;
+  if(part()&&!old()){
+   try{castActors(scene,part(),design)}
+   catch(e){$('hubWarn').textContent=e.message;$('applySet').disabled=true;return}
+  }
   if($('hubLight').value!=='原始')Object.assign(scene,lights[$('hubLight').value]);else timeLight(scene,part());
   cam=0;safePreview()
  }
@@ -169,7 +175,7 @@ export function setsPage({root,project,initial,partIndex,draw,open,replace,creat
   const p=linkedPart();if(!p)return;
   const cast={...p,people:p.people.filter(n=>!p.info?.assets.some(a=>a.voiceOnly&&a.name===n))};
   advise(kind,visual(project.story?.brief)+'\n'+partText(cast)+(p.info?'\n仅声音不入画 '+p.info.assets.filter(a=>a.voiceOnly).map(a=>a.name).join('、')+'\n调度 '+p.info.blocking:''),cast,plan=>{
-   const result=createPlan(plan);
+   const result=createPlan(plan,undefined,design);
    selection=result.location;page=0;category=term=$('setSearch').value='';pick();custom=true;scene=result;
    $('hubLight').value=plan.light;
    $('hubHint').textContent='模型建议 · '+plan.actors.map(a=>a.name+' ('+a.x+', '+a.z+')').join('　')+' · '+plan.items.length+' 件模块。'+(old()?'要采用新站位请新建独立片场，替换仅更改布景。':'请复核遮挡和走位。');
