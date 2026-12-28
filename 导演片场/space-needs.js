@@ -3,6 +3,7 @@ import {castDesign} from './cast-design.js';
 import {readObservations} from './design-record.js';
 import {breakdown,isSceneHeading,dialogue} from './script-data.js';
 import {identify} from './cuts.js';
+import {floorOf} from './floor-plan.js';
 
 export function prepareScript(original){
  const project=structuredClone(original),story=project.story;
@@ -171,6 +172,9 @@ export function spaceNeeds(project){
   site.scenes.push(s);
   for(const name of s.visible)site.actors.set(name,cast.get(name))
  }
- for(const site of places.values())describe(site,project);
+ for(const site of places.values()){
+  site.floor=floorOf(project,site.id);
+  describe(site,project)
+ }
  return {places,cast}
 }

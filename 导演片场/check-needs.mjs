@@ -134,6 +134,25 @@ async function ui(web=false){
   await change('小芹 身高 cm',142);assert.match(await page.innerText('#needImpact'),/1、2、3/);
   assert.match(await page.innerText('#needEdit'),/体宽约 45 cm/);
   await image('人物');
+  if(process.argv.includes('--floor')){
+   await click('#planFloor');await click('#floorAdd');
+   await page.fill('#floorProps [data-field=name]','过渡小厅');
+   await page.press('#floorProps [data-field=name]','Tab');
+   await click('#floorBack');
+   await click('#planFloor');assert(!/过渡小厅/.test(await page.innerText('#floorNodes')));
+   await click('#floorAdd');
+   await page.fill('#floorProps [data-field=name]','柜台');
+   await page.press('#floorProps [data-field=name]','Tab');
+   await page.selectOption('#floorProps [data-field=direction]','closed');
+   assert(await page.isDisabled('#floorWalk'));
+   await click('#floorUndo');assert(!await page.isDisabled('#floorWalk'));
+   await page.selectOption('#floorLeg','0');
+   assert.match(await page.innerText('#floorTest p'),/待指定区域/);
+   await click('#floorNodes button:has-text("柜台")');
+   await click('#floorWalk');await image('平面试走');
+   await click('#floorApply');await page.waitForSelector('#floorMap',{state:'hidden'});
+   assert.match(await page.innerText('#planFloor'),/平面图/);
+  }
   if(web)await click('#needBuild');
   else{await click('#needSave');await click('#buildSpaces')}
   await page.waitForSelector('#spaces canvas:visible');await image('搭景');
@@ -144,6 +163,7 @@ async function ui(web=false){
   for(const box of await page.locator('#spaceList input').all())if(!await box.isChecked())await box.check();
   await click('#spaceApply');await page.waitForSelector('#spaces',{state:'hidden'});
   const p=await copy();assert.equal(stage(p,0).shell.door,'left');
+  if(process.argv.includes('--floor'))assert(p.registry.find(r=>r.floor)?.floor.nodes.some(n=>n.name==='柜台'));
   assert.equal(Math.round(stature(occupant(stage(p,1),'小芹'))*100),142);
   if(web){
    await click('#openSpace');await page.waitForSelector('#serviceState:text("等待模型库发布")');
@@ -156,6 +176,7 @@ async function ui(web=false){
   await change('小芹 身高 cm',148);await click('#needSave');
   await click('[data-page=studio]');const saved=await copy();
   assert.equal(saved.registry.find(r=>r.name==='小芹').design.height,148);
+  if(process.argv.includes('--floor'))assert.deepEqual(saved.registry.find(r=>r.floor).floor,p.registry.find(r=>r.floor).floor);
   assert.deepEqual(stage(saved,0).items,stage(p,0).items);assert.deepEqual(stage(saved,0).shots,stage(p,0).shots);
   assert.deepEqual(errors,[]);console.log('PASS · UI 编辑 / 取消 / 采用 / 导出 / 重开 / 原场保护')
  }catch(e){

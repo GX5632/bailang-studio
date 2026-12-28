@@ -1,5 +1,6 @@
 import {unitKinds} from './atlas.js';
 import {readDesign} from './design-record.js';
+import {validateFloor} from './floor-plan.js';
 import {formRows} from './table-forms.js';
 const uuid=()=>crypto.randomUUID();
 export const kinds=['a','b','box','plant','bench','bag','car','lamp','officeDesk','cafeTable','chair','table','letter','sofa','lectern','pupil','report','monitor','cup','chiefDesk','divider','phone','blueEnvelope','hallStair',...unitKinds,...formRows.map(r=>r.kind)];
@@ -46,6 +47,9 @@ export function readIndex(raw,project,unique){
   if(r.design!==undefined)row.design=readDesign(r.kind,r.design);
   return row
  });
+ const membership=new Set();
+ for(const [i,row] of raw.registry.entries())if(row.floor!==undefined)
+  project.registry[i].floor=validateFloor(row.floor,row.uid,byId,membership);
  const ref=(v,kind)=>{if(byId.get(v)!==kind)fail();return v};
  const sets=new Set();
  for(const set of project.sets||[]){

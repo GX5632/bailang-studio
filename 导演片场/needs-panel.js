@@ -2,6 +2,7 @@ import {prepareScript,spaceNeeds} from './space-needs.js';
 import {placeFields,castFields,readDesign} from './design-record.js';
 import {assessSite} from './space-gaps.js';
 import {esc} from './desk.js';
+import {showFloor} from './floor-panel.js';
 
 const labels={space:'内外景',purpose:'地点用途',period:'年代',region:'地区',condition:'规模与建设条件',traffic:'人流与容量',door:'入口位置',window:'窗户',areas:'关键区域',connections:'相邻关系与通路',kind:'白模外形',height:'身高 cm',age:'年龄'};
 const picks={a:'A 型',b:'B 型',yes:'有窗',no:'无窗',left:'左后',right:'右后'};
@@ -62,6 +63,7 @@ export function openNeeds({original,siteId,plan,commit}){
  if(!key)throw Error('没有可分析的场次');
  const changes=new Set();
  const before=new Map(project.registry.map(r=>[r.uid,JSON.stringify(r.design||{})]));
+ const floorEdits=new Set();
  function report(){
   const site=data.places.get(key),preview=plan?.sites.find(s=>s.id===key);
   const checks=assessSite(site,preview?.result||[],plan?.byId);
@@ -79,6 +81,8 @@ export function openNeeds({original,siteId,plan,commit}){
   $('nav').innerHTML='<h4>拍摄地点</h4>'+[...data.places.values()].map(b=>'<button type="button" aria-pressed="'+(b.id===key)+'" data-place="'+esc(b.id)+'">'+esc(b.title)+'<small>'+b.scenes.length+' 场 · '+b.actors.size+' 人</small></button>').join('');
   $('.needTop b').textContent=site.title;
   $('.needTop small').textContent=numbers(site.scenes.map(s=>s.n));
+  $('#planFloor')?.remove();
+  $('.needTop').insertAdjacentHTML('beforeend','<button type="button" id="planFloor">'+(site.floor?'共享平面图 · '+site.floor.nodes.length+' 区':'规划平面图')+'　›</button>');
   for(const b of d.querySelectorAll('[data-page-key]'))b.setAttribute('aria-pressed',String(b.dataset.pageKey===page));
   $('#needEdit').innerHTML=page==='site'?placeCard(site,registry.get(key)):page==='people'?
    [...site.actors.values()].map(a=>castCard(a,registry.get(a.id))).join('')||'<p>没有出镜角色</p>':site.scenes.map(cueList).join('');
@@ -91,7 +95,7 @@ export function openNeeds({original,siteId,plan,commit}){
   if(reset||!v)delete next[k];else next[k]=input.type==='number'?Number(v):v;
   try{
    if(Object.keys(next).length)r.design=readDesign(r.kind,next);else delete r.design;
-   if(before.get(r.uid)===JSON.stringify(r.design||{}))changes.delete(r.uid);else changes.add(r.uid);
+   if(!floorEdits.has(r.uid)&&before.get(r.uid)===JSON.stringify(r.design||{}))changes.delete(r.uid);else changes.add(r.uid);
    data=spaceNeeds(project);
    const field=input.closest('.needField');
    field.querySelector('[data-reset]').hidden=next[k]==null;
@@ -119,6 +123,13 @@ export function openNeeds({original,siteId,plan,commit}){
   const b=e.target.closest('button');if(!b)return;
   const t=b.dataset;
   if(b.id==='needCancel'||b.id==='needClose')return d.close();
+  if(b.id==='planFloor'&&form.reportValidity()){
+   showFloor(project,data,key,ids=>{
+    for(const uid of ids){changes.add(uid);floorEdits.add(uid)}
+    data=spaceNeeds(project);render()
+   });
+   return
+  }
   if(t.confirm){update(b.closest('.needField').querySelector('[data-key]'));return}
   if(t.place||t.pageKey||t.reset){
    if(t.reset){

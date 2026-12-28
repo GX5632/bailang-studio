@@ -1,4 +1,45 @@
 #pre .readerTools #buildSpaces[hidden]{display:none}
+#needs #planFloor{margin-left:auto;color:var(--gold);background:#433a29}
+#floorMap{width:min(1490px,97vw);height:min(930px,95dvh);max-width:none;max-height:none;padding:0;overflow:hidden;background:#191c22;border:1px solid #414652;color:#e1e6ee;border-radius:13px}
+#floorMap::backdrop{background:#090b10dc;backdrop-filter:blur(5px)}
+#floorMap form{display:grid;height:100%;grid-template-rows:55px minmax(0,1fr) 58px}
+#floorMap header,#floorMap footer,#floorMap .floorTools,#floorTest>div{display:flex;align-items:center;gap:10px;padding:0 17px;position:static;grid-area:auto;background:#23262d;flex-direction:row}
+#floorMap .spacer{flex:1}
+#floorMap strong{font-size:16px}
+#floorMap small,#floorTitle,#floorReport,#floorProps p,#floorTest p{font-size:12px;color:#a9b4c5;overflow-wrap:anywhere}
+#floorReport{overflow:auto;max-height:45px}
+#floorMap .floorLayout{display:grid;grid-template-columns:clamp(175px,17vw,250px) minmax(0,1fr) clamp(212px,20vw,294px);border-block:1px solid #343941;min-height:0}
+#floorMap aside{overflow:auto;display:block;background:#20232a;padding:16px;min-height:0}
+#floorMap section{display:grid;grid-template-rows:46px minmax(0,1fr) auto;min-width:0;min-height:0}
+#floorMap h4{font-size:13px;margin:16px 0 11px;color:#f0f1f4}
+#floorMap h4:first-child{margin-top:0}
+#floorMap label{display:block;font-size:12px;color:#c0c9d9;margin-bottom:10px}
+#floorMap .floorSite{border-bottom:1px solid #343942;padding:9px 0}
+#floorMap .floorSite label{margin:0;overflow-wrap:anywhere}
+#floorMap select,#floorMap input:not([type=checkbox],[type=range]){height:34px;padding:5px 8px;border-radius:6px;background:#2d323c;border:1px solid #424a57;color:#f6f7fa;width:100%}
+#floorMap label :is(select,input:not([type=checkbox])),#floorSites select{margin-top:6px}
+#floorMap input[type=checkbox]{vertical-align:middle;margin-right:6px;accent-color:#ffcf68}
+#floorMap #floorProps input[type=range]{display:block;width:100%;height:5px;margin:12px 0 17px;background:#505865}
+#floorMap .floorPair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#floorMap .floorPair label{min-width:0}
+#floorNodes button,#floorAdd,#floorRemove{text-overflow:ellipsis;white-space:nowrap;overflow:hidden;justify-content:flex-start;width:100%;margin-bottom:3px}
+#floorNodes [aria-pressed=true],#floorMap #floorWalk,#floorAdd{background:#493f2b;color:#ffda83}
+#floorMap .floorTools{background:#1c2026;color:#a9c8ef;gap:4px;font-size:12px}
+#floorMap .floorTools span span{color:#94baa9}
+#floorMap .floorTools em{font-style:normal;color:#72e0bc}
+#floorCanvas{background-color:#16191e;background-image:radial-gradient(#383d47 1px,transparent 1px);background-size:16px 16px;overflow:auto;display:flex;min-height:0}
+#floorCanvas svg{margin:auto;flex-shrink:0;max-width:none;display:block}
+#floorCanvas g[data-cell]{cursor:pointer}
+#floorCanvas g:hover rect{stroke:#ffdf8f;stroke-width:3px}
+#floorCanvas text{font:12px 'Microsoft YaHei UI',sans-serif;fill:#f0f1f4;text-anchor:middle}
+#floorCanvas .units{font-size:10px;fill:#b2c2d3}
+#floorTest{min-width:0;padding:12px 15px 10px;border-top:1px solid #353943}
+#floorTest>div{background:none;padding:0;gap:5px}
+#floorLeg{margin-bottom:8px}
+#floorTest p{margin:9px 0 0;max-height:42px;overflow:auto}
+#floorMap .floorWarn{color:#ffad8a}
+#floorMap #floorProps button{background:#343943}
+@media(max-width:1100px){#floorMap aside{padding:11px}#floorTest{padding:10px}#floorMap .floorTools{padding:0 8px}}
 #pre .readerTools #designNeeds{height:30px;border:1px solid #515560;margin-right:3px}
 #spaces #needReview{width:100%;justify-content:space-between;background:#343740;color:#ffda87;overflow:hidden;margin-bottom:12px;border:1px solid #565563}
 #needs{padding:0;max-width:none;max-height:none;width:min(1410px,96vw);height:min(880px,92dvh);background:#191b20;border:1px solid #444852;border-radius:14px;color:#eff1f5;overflow:hidden}
