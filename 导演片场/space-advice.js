@@ -8,6 +8,7 @@ import {formNames} from './table-forms.js';
 function material(site){
  const design=site.brief&&{requirements:Object.fromEntries(Object.entries(site.brief.fields).map(([key,f])=>[key,[f.value,f.mode]])),
   people:[...site.brief.actors.values()].map(a=>({name:a.name,heightCm:a.height,widthM:a.bodyWidth}))};
+ if(design&&site.brief.floor)design.plan=site.brief.floor.nodes.map(n=>({zone:n.name,side:n.side,at:site.brief.floor.nodes.find(t=>t.id===n.parent)?.name,w:n.width,d:n.depth,opening:n.opening,direction:n.direction}));
  return {place:site.title,design,scenes:site.scenes.map(({n,p,lines})=>({scene:n,time:p.when,actors:p.people.filter(a=>allowed(p,a)),lines,props:p.props.filter(a=>allowed(p,a)),blocking:p.info?.blocking,shots:p.drafts?.map((c,i)=>({shot:i+1,subject:c.target,lines:offsetLine(p,c).map(n=>n+1),sec:c.sec,action:c.description,camera:c.intention,plays:c.plays}))}))}
 }
 export function spatialPrompt(site,rows){

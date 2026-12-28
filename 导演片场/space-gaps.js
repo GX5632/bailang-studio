@@ -1,11 +1,28 @@
 import {catalog} from './catalog.js';
 import {solidRear,shellEntry} from './landmarks.js';
+import {layoutFloor,requiredLegs,itinerary,floorClearance} from './floor-plan.js';
 
 export function assessSite(brief,previews=[],models){
  const spaces=[],gaps=[],seen=new Set();
  const add=(type,text,n)=>gaps.push({type,text,n});
  for(const note of brief.issues)add(note.startsWith('缺资料')?'缺资料':'待核对',note.replace(/^缺资料 · /,''));
  const f=brief.fields;
+ if(brief.floor){
+  const flat=layoutFloor(brief.floor,floorClearance(Math.max(.48,brief.width)));
+  const byActor=new Map([...brief.actors.values()].map(a=>[a.id,a.bodyWidth]));
+  const legs=requiredLegs(brief.floor,new Map([[brief.id,brief]]));
+  const cell=flat.cells.find(n=>n.sites.includes(brief.id));
+  spaces.push({label:'平面设计 · 未落成三维',name:cell.name,dim:cell.w+' × '+cell.d+' m',extra:flat.cells.length+' 个区域 · '+flat.edges.length+' 处连接',objects:[]});
+  for(const note of flat.problems)add('平面冲突',note);
+  for(const leg of legs){
+   if(leg.missing.length)add('区域待指定',leg.source+' · '+leg.missing.join('、'));
+   else{
+    const width=byActor.get(leg.actor);
+    const layout=width?layoutFloor(brief.floor,floorClearance(width)):flat;
+    if(!itinerary(layout,leg.ids))add('不可通行',leg.source+' · '+leg.names.join(' → '))
+   }
+  }
+ }
  const examine=(s,label,n)=>{
   if(!s||seen.has(s))return;
   seen.add(s);
@@ -44,7 +61,7 @@ export function assessSite(brief,previews=[],models){
   if(s?.shell&&scene.routes.some(r=>r.nodes?.length>2))add('待补搭','单间未描述连续路线 · '+scene.routes.find(r=>r.nodes?.length>2).nodes.join(' → '),n);
   if(!s&&!brief.sets.length&&scene.routes.length)add('待搭建',scene.routes.map(r=>r.text).join(' · '),n)
  }
- if(!spaces.length)add('待搭建',brief.zones.join('、'));
+ if(!seen.size)add('待搭建',brief.zones.join('、'));
  else if(f.connections.value)add('待核对','相邻区域与完整通路 · '+f.connections.value);
  for(const a of brief.actors.values())for(const w of a.warnings)add('人物尺度',a.name+' · '+w);
  return {spaces,gaps}
