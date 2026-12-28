@@ -8,7 +8,7 @@ import {atom,mount,standing} from './script-space.js';
 import {canPerform,matches} from './space-interactions.js';
 import {accessibleMarks,approachTest} from './space-direct.js';
 import {dressProps} from './space-actions.js';
-import {scaleDefaults} from './scale.js';
+import {castDesign} from './cast-design.js';
 import {box,footprintBox} from './space-geometry.js';
 import {hall} from './landmarks.js';
 import {uuid} from './cuts.js';
@@ -101,7 +101,9 @@ export function supplement(project,s,scene,byId,total,notes){
   s.items['extra'+(++s.seq)]=o;
   added.set(o.uid,info)
  }
+ const design=castDesign(project,p);
  for(const name of new Set(p.people)){
+  if(!design.has(name))continue;
   const assigned=bound('people',[name]);
   const found=assigned.length?assigned:visibleItems().filter(o=>actor(o)&&o.name===name);
   if(found.length>1){notes.push(name+' · 演员重名，请核对绑定');continue}
@@ -111,10 +113,7 @@ export function supplement(project,s,scene,byId,total,notes){
   }
   if(!validName(name)){notes.push(name+' · 名称不适用，请核对演员');continue}
   if(!capacity()){notes.push(name+' · 本场对象已满');continue}
-  const prior=project.scenes.flatMap(t=>Object.values(t.items)).find(o=>visible(o)&&actor(o)&&o.name===name);
-  const kind=prior?.kind||(visibleItems().filter(actor).length%2?'b':'a');
-  const size=prior?{size:prior.size,...(prior.bodyWidth?{bodyWidth:prior.bodyWidth}:{})}:scaleDefaults(kind);
-  put({kind,name,...size,x:0,y:0,z:0,yaw:0},{word:name})
+  put({...design.get(name).body,name,x:0,y:0,z:0,yaw:0},{word:name})
  }
  const objects=visibleItems().filter(o=>!added.has(o.uid));
  const wanted=[...scene.wants.values()].sort((a,b)=>Number(standing(b.row))-Number(standing(a.row)));

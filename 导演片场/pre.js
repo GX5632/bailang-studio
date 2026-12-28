@@ -1,6 +1,8 @@
 import {openVersions} from './set-revision-panel.js';
 import {outputSource,saveOutput} from './output-source.js';
 import {openSpaces} from './space-panel.js';
+import {openNeeds} from './needs-panel.js';
+import {castDesign} from './cast-design.js';
 import {openReflow} from './space-reflow-panel.js';
 import {revisionPending} from './space-record.js';
 import {bindLogo,openLogs} from './diagnostics.js';
@@ -169,7 +171,7 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
     s=structuredClone(s);delete s.uid;delete s.folder;delete s.rehearsal;for(const obj of Object.values(s.items))delete obj.uid;
     s.name=s.name.slice(0,22)+' · '+n(get().scenes.length);fresh=true
    }
-   stageDrafts(s,p,aspect(story().brief?.ratio))
+   stageDrafts(s,p,aspect(story().brief?.ratio),false,undefined,castDesign(get()))
   }
   if(!fresh&&s.rehearsal&&s.rehearsal.part!==p.uid){
    if(!confirm('这座片场曾属于另一场戏。将保留原动作和机位，改为对应当前场次。确认关联？'))return;
@@ -328,9 +330,27 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
     applySpaces(lastBuild.before);reset();toast('已撤回本次搭景')
    }
   }
-  if($('buildSpaces'))$('buildSpaces').onclick=()=>{
+  if($('designNeeds'))$('designNeeds').onclick=()=>{
    persist();
-   openSpaces({get,preview:previewSpace,apply({project,first,count}){
+   const stamp=JSON.stringify(get());
+   try{
+    openNeeds({original:get(),siteId:part()?.site,commit(project,build,changes,siteId){
+     if(stamp!==JSON.stringify(get()))throw Error('剧目已变化，请重新打开地点方案');
+     decode(JSON.stringify(project));
+     const live=get();
+     // Keep the live stages and their edit histories. Only import registration
+     // and the confirmed requirements, never preview cameras or actor marks.
+     live.story=project.story;live.registry=project.registry;
+     identify(live);persist();render();
+     if(build)showSpaces(siteId);
+     else toast('地点方案已记录到剧目，已有片场未改动')
+    }})
+   }catch(e){toast(e.message)}
+  };
+  if($('buildSpaces'))$('buildSpaces').onclick=()=>showSpaces();
+  function showSpaces(siteId){
+   persist();
+   openSpaces({get,siteId,preview:previewSpace,apply({project,first,count}){
     const before=get();
     applySpaces(project);previous=get();index=first;selected=-1;mode='review';shot=0;standalone=null;subject='';
     goto('studio');openShot(0);

@@ -11,22 +11,37 @@ export function timeLight(s,part){
   Object.assign(s.items.key,{hide:false,power:62,temperature:3400})
  }else if(/黄昏|傍晚|薄暮|日落|黎明/.test(part.when))Object.assign(s,{sun:63,ambient:64,sunTemp:3400,elevation:15})
 }
-export function castActors(s,part){
+export function castActors(s,part,design){
  const units=Object.values(s.items),cast=units.filter(actor);
  const visible=part.people.filter(n=>!part.info?.assets?.some(a=>a.name===n&&a.voiceOnly));
  const add=o=>{if(Object.keys(s.items).length<50)s.items['extra'+(++s.seq)]=o};
- const voiceFree=visible.map(n=>cast.find(o=>o.name===n));
+ const reserved=new Set();
+ const voiceFree=visible.map(n=>{
+  const body=design?.get(n)?.body;
+  const available=cast.filter(o=>!reserved.has(o)&&(!body||o.kind===body.kind));
+  const slot=available.find(o=>o.name===n&&!o.hide)||available.find(o=>o.name===n)||(body&&available[0]);
+  if(slot)reserved.add(slot);
+  return slot
+ });
  for(const o of cast)o.hide=true;
  for(const [i,n] of visible.entries()){
-  const match=voiceFree[i]||cast.find(o=>o.hide&&!voiceFree.includes(o));
-  if(match){match.name=n;delete match.hide}
-  else add({kind:i%2?'b':'a',name:n,x:(i%4-1.5)*.84,y:0,z:1.29+(Math.floor((i-2)/4)*.83),yaw:170,...scaleDefaults(i%2?'b':'a')})
+  const match=voiceFree[i]||cast.find(o=>o.hide&&!reserved.has(o));
+  const body=design?.get(n)?.body;
+  if(match&&(!body||body.kind===match.kind)){match.name=n;delete match.hide;if(body)Object.assign(match,body)}
+  else{
+   // The two built-in slots have immutable kinds in the file format.
+   // Reuse the vacant mark, leaving its incompatible model hidden.
+   const mark=match&&!reserved.has(match)?{x:match.x,y:match.y,z:match.z,yaw:match.yaw,...(match.sit?{sit:true}:{})}:
+    {x:(i%4-1.5)*.84,y:0,z:1.29+Math.max(0,Math.floor((i-2)/4))*.83,yaw:170};
+   if(match)reserved.add(match);
+   add({name:n,...mark,...(body||{kind:i%2?'b':'a',...scaleDefaults(i%2?'b':'a')})})
+  }
  }
  if(visible.some(n=>!Object.values(s.items).some(o=>actor(o)&&!o.hide&&o.name===n)))
   throw Error('本场没有足够的演员位置，请先精简陈设')
 }
-function castScene(s,part){
- castActors(s,part);
+function castScene(s,part,design){
+ castActors(s,part,design);
  const units=Object.values(s.items);
  const add=o=>{if(Object.keys(s.items).length<50)s.items['extra'+(++s.seq)]=o};
  const tables={'unit:书案':.84,'unit:餐桌':.84,'unit:方桌':.84,bench:.489,table:.49,cafeTable:.75,chiefDesk:.79,officeDesk:.77,lectern:1.068};
@@ -47,8 +62,8 @@ function castScene(s,part){
   add(obj)
  }
 }
-export function stageDrafts(s,part,ratio=16/9,cast=false,resolve){
- if(part.info||cast)castScene(s,part);
+export function stageDrafts(s,part,ratio=16/9,cast=false,resolve,design){
+ if(part.info||cast)castScene(s,part,design);
  const source=s.shots[0];let t=0;
  const seed=Object.fromEntries(['x','y','z','yaw','tilt','mm'].map(k=>[k,source[k]]));
  s.shots=part.drafts.map(c=>{

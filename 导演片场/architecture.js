@@ -6,6 +6,7 @@ const styles=[
  [0xa68469,0xe6d6bc,0x573c30,0x315554,0xbb884c],[0x797883,0xaba8a4,0x47383b,0x563342,0xb49461]
 ];
 const steel=[0x677886,0x8d9eaa,0x283445,0x195664,0x62ded2];
+import {solidRear} from './landmarks.js';
 function roof(p,w,h,d,c,t){
  for(const side of [-1,1]){
   const plank=box(p,c,0,h+.19,side*d*.23,w,.16,d*.55);
@@ -90,7 +91,7 @@ export function buildSpace(root,t){
     }
     if(s>0)side.traverse(o=>o.layers.set(2))
    }
-   if(match(/庭院|宫墙|校门/)){
+   if(solidRear(t)){
     box(b,match(/宫墙/)?trim:wall,0,1.41,z,w,2.82,.22);roof(group(b,0,0,z),w,2.83,.95,accent,trim)
    }
   }

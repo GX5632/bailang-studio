@@ -8,6 +8,9 @@ import {aspect} from './format.js';
 import {zones} from './layout-search.js';
 import {propEvidence,namedItems} from './shot-intent.js';
 import {formRows} from './table-forms.js';
+import {openNeeds} from './needs-panel.js';
+import {assessSite} from './space-gaps.js';
+import {prepareScript} from './space-needs.js';
 
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const opt=(value,title,active)=>'<option value="'+esc(value)+'" '+(active===value?'selected':'')+'>'+esc(title)+'</option>';
@@ -60,8 +63,12 @@ export async function preload(scenes){
  const list=[...refs.values()];
  for(let i=0;i<list.length;i+=6)await Promise.all(list.slice(i,i+6).map(loadAtom))
 }
-export async function openSpaces({get,apply,preview}){
- const stamp=JSON.stringify(get()),plan=planScript(get(),await assets(library.release));
+export async function openSpaces({get,siteId,apply,preview}){
+ const stamp=JSON.stringify(get()),original=prepareScript(get());
+ let rows,missing='';
+ try{rows=await assets(library.release)}
+ catch(e){rows=[];missing='模型清单不可用，按基础白模预览 · '+e.message}
+ let plan=planScript(original,rows);
  const dialog=document.createElement('dialog');
  dialog.id='spaces';dialog.setAttribute('aria-label','从剧本生成三维片场');
  const $=id=>dialog.querySelector('#'+id);
@@ -74,7 +81,7 @@ export async function openSpaces({get,apply,preview}){
   <footer><span id="spaceStatus" role="status"></span><button class="small" id="spaceCarry" hidden></button><div class="spacer"></div><button id="spaceBack">取消</button><button class="primary" id="spaceApply"></button></footer>`;
  document.body.append(dialog);
  let animate=0,trails=true;
- let current=plan.sites[0],camera=-1,draw=0,busy=false;
+ let current=plan.sites.find(t=>t.id===siteId)||plan.sites[0],camera=-1,draw=0,busy=false;
  const canvas=dialog.querySelector('canvas'),message=$('spaceScreen').querySelector('span');
  const status=t=>$('spaceStatus').textContent=t;
  function solveSite(site){
@@ -219,6 +226,11 @@ export async function openSpaces({get,apply,preview}){
     return '<span title="'+esc(w?.text||o.name)+'" class="'+(w?'asked':'')+'">'+esc(o.name)+(o.standin?' · 替身':'')+(o.keys?' · 动线':'')+'</span>'
    }).join('')+'</div>':'');
   if(keepTime===undefined)$('spaceSettings').scrollTop=0;
+  const report=assessSite(site.brief,site.result||[],plan.byId);
+  const gaps=report.gaps.filter(g=>!g.n||g.n===source.n);
+  const danger=gaps.find(g=>g.type==='不可通行'||g.type==='空间冲突'||g.type==='缺模型');
+  $('spaceSettings').insertAdjacentHTML('afterbegin','<button id="needReview" title="比较剧本要求、已有空间与需要补搭的部分">地点方案　·　'+site.brief.actors.size+' 人　'+gaps.length+' 项待核　›</button>'+
+   (missing||danger?'<p class="warning">'+esc(missing||danger.type+' · '+danger.text)+'</p>':''));
   if($('spaceTrails'))$('spaceTrails').setAttribute('aria-pressed',String(trails));
   picture(keepTime)
  }
@@ -268,6 +280,34 @@ export async function openSpaces({get,apply,preview}){
  dialog.onclick=e=>{
   const el=e.target.closest('button');if(!el||busy)return;
   const d=el.dataset;
+  if(el.id==='needReview'){
+   pause();
+   openNeeds({original:plan.project,siteId:current.id,plan,commit(project,build,changes,key){
+    const next=planScript(project,rows);
+    for(const [i,site] of next.sites.entries()){
+     const old=plan.sites[i];
+     const recast=[...site.brief.actors.values()].some(a=>changes.has(a.id)||a.kind!==old.brief.actors.get(a.name)?.kind);
+     if(!changes.has(site.id)&&!recast){
+      old.sets=site.sets;old.fixed=site.sets.find(t=>t.uid===old.fixed?.uid);
+      next.sites[i]=old;continue
+     }
+     const prior=old.brief.fields,fields=site.brief.fields;
+     const replace=prior.space.value!==fields.space.value||prior.purpose.value!==fields.purpose.value;
+     for(const k of ['active','selected','extra'])site[k]=old[k];
+     site.fixed=site.sets.find(t=>t.uid===old.fixed?.uid);
+     for(const k of ['door','window'])if(prior[k].value===fields[k].value)site[k]=old[k];
+     if(!replace){
+      for(const k of ['groups','template','reason'])site[k]=old[k];
+      site.scenes=old.scenes.map((scene,j)=>({...scene,p:site.scenes[j].p}))
+     }else for(const [j,s] of site.scenes.entries())s.omit=old.scenes[j].omit;
+    }
+    plan=next;
+    for(const site of plan.sites)if(!site.result)solveSite(site);
+    current=plan.sites.find(t=>t.id===key)||plan.sites.find(t=>t.id===current.id);
+    camera=-1;list();panel()
+   }});
+   return
+  }
   if(d.pass!==undefined){
    const take=current.result[current.active],next=take.options[+d.pass];
    take.scene.priority=next.first;

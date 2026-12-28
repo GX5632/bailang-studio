@@ -3,7 +3,7 @@ import SAT from 'sat';
 import {library,rowFor} from './space-intent.js';
 import {box,footprintBox} from './space-geometry.js';
 import {solve} from './layout-search.js';
-import {rules,roomSize,scaleDefaults} from './scale.js';
+import {rules,roomSize} from './scale.js';
 import {createScene,decode} from './project.js';
 import {locationOf,catalog} from './catalog.js';
 import {uuid,identify} from './cuts.js';
@@ -64,7 +64,7 @@ function ground(site,byId,notes,casting){
   const extra=Math.max(0,depth*.94+1.22-b.d);
   return box(b.x-extra/2*Math.sin(o.yaw*rad),b.z-extra/2*Math.cos(o.yaw*rad),b.w,b.d+extra,o.yaw,type)
  };
- const checks=jobs.filter(c=>c.actor&&casting.has(c.actor)&&!(c.length<.1||c.length>1.5)).map(cue=>({cue,actor:scaleDefaults(casting.get(cue.actor))}));
+ const checks=jobs.filter(c=>c.actor&&casting.has(c.actor)&&!(c.length<.1||c.length>1.5)).map(cue=>({cue,actor:casting.get(cue.actor).body}));
  const people=Math.max(...site.scenes.map(s=>s.p.people.length));
  let fallback;
  for(let i=0;i<=6;i++){
@@ -228,7 +228,7 @@ export function generateSite(plan,site){
   const {p,n}=scene,notes=[...common,...scene.notes];
   notes.push(...score.notes);
   if(site.fixed){
-   const s=startFromSet(project,p,site.fixed);
+   const s=startFromSet(project,p,site.fixed,plan.casting);
    notes.push('沿用定版，人物站位与新增道具请在片场核对');
    return {s,n,notes,scene:source}
   }
@@ -246,23 +246,7 @@ export function generateSite(plan,site){
     if(['bag','letter','phone','report','blueEnvelope'].includes(o.kind)&&!p.props.includes(o.name))o.hide=true
    }
   }
-  const names=p.people.filter(n=>!p.info?.assets?.some(a=>a.name===n&&a.voiceOnly));
-  for(const id of ['xia','yu']){
-   const slot=s.items[id],n=names.find(n=>plan.casting.get(n)===slot.kind);
-   if(n){slot.name=n;names.splice(names.indexOf(n),1)}
-   else if(p.people.includes(slot.name))slot.name='备用演员'
-  }
-  castActors(s,p);
-  for(const [id,o] of Object.entries(s.items)){
-   if(o.hide||!['a','b'].includes(o.kind)||plan.casting.get(o.name)===o.kind)continue;
-   const kind=plan.casting.get(o.name);
-   if(!kind)continue;
-   if(['xia','yu'].includes(id)){
-    if(Object.keys(s.items).length>=50)throw Error('本场没有足够的演员位置');
-    s.items['extra'+(++s.seq)]={...o,kind,...scaleDefaults(kind)};
-    o.hide=true
-   }else Object.assign(o,{kind,...scaleDefaults(kind)})
-  }
+  castActors(s,p,plan.casting);
   timeLight(s,{when:p.when,info:true});
   populate(s,scene,base,byId,notes,slots);
   distinguishForms(s,forms);

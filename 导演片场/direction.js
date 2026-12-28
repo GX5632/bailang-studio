@@ -75,7 +75,7 @@ export function parseAnswer(kind,answer,input={}){
  return {template:data.template,light:['日光','柔光','夜景'].includes(data.light)?data.light:'日光',actors,items}
 }
 export const lights={'日光':{sun:100,ambient:100,sunTemp:5150,elevation:45,sunSoft:false},'柔光':{sun:72,ambient:112,sunTemp:4250,elevation:32,sunSoft:true},'夜景':{sun:17,ambient:26,sunTemp:7200,elevation:16,sunSoft:true}};
-export function createPlan(plan,part){
+export function createPlan(plan,part,design){
  const s=createScene(locationOf(plan.template));s.custom=true;
  Object.assign(s,lights[plan.light]);
  if(plan.light==='夜景')Object.assign(s.items.key,{power:57,temperature:3300});
@@ -83,8 +83,12 @@ export function createPlan(plan,part){
  if(plan.items.length)for(const o of Object.values(s.items))if(o.kind!=='lamp')o.hide=true;
  for(const o of plan.items)extra(o);
  s.items.xia.hide=s.items.yu.hide=true;
- plan.actors.forEach((a,i)=>{if(i>1)extra(a);else s.items[i?'yu':'xia']=structuredClone(a)});
+ for(const a of plan.actors){
+  const person={...structuredClone(a),...design?.get(a.name)?.body};
+  const slot=person.kind==='a'?'xia':'yu';
+  if(s.items[slot].hide)s.items[slot]=person;else extra(person)
+ }
  check(Object.keys(s.items).length<=50,'组合后超过 50 个对象');
- if(part?.drafts?.length)stageDrafts(s,structuredClone(part));
+ if(part?.drafts?.length)stageDrafts(s,structuredClone(part),16/9,false,undefined,design);
  return s
 }

@@ -2,8 +2,8 @@ import {interactionCue,matches} from './space-interactions.js';
 import {formOf} from './table-forms.js';
 import {physicalLine,allowed} from './shot-intent.js';
 import library from './layouts.json' with {type:'json'};
-import {dialogue,breakdown} from './script-data.js';
-import {identify} from './cuts.js';
+import {dialogue} from './script-data.js';
+import {prepareScript,spaceNeeds} from './space-needs.js';
 import {sceneMatch,catalog} from './catalog.js';
 
 export {library};
@@ -97,12 +97,8 @@ export function readDirections(p,rows){
  return scene
 }
 export function planScript(original,rows){
- const project=structuredClone(original),story=project.story;
- if(!story?.source?.trim())throw Error('请先输入剧本，建议每场以场号、地点和时段开头');
- if(!story.parts?.length){
-  story.parts=breakdown(story.source);story.parsed=story.source
- }else if(story.parsed!==story.source)throw Error('原稿已修改，请先重新分场并核对旧片场');
- identify(project);
+ const project=prepareScript(original),story=project.story;
+ const needs=spaceNeeds(project);
  rows=[...rows,...primitives];
  const sites=new Map(),scan=dictionary(rows);
  for(const [i,p] of story.parts.entries()){
@@ -114,22 +110,27 @@ export function planScript(original,rows){
  const byId=new Map(rows.map(r=>[r.id,r]));
  for(const site of sites.values()){
   const {title,scenes}=site,p=scenes[0].p;
-  const match=sceneMatch(title),template=catalog[match.index];
-  const outside=p.space==='外'||(!p.space&&(template?.tags.includes('外景')||/户外|露天|街道|街头|广场|公园/.test(title)));
+  const brief=site.brief=needs.places.get(site.id),fields=brief.fields;
+  const use=brief.saved.purpose||title;
+  const match=sceneMatch(use),template=catalog[match.index];
+  const mode=fields.space.value==='内外'?p.space:fields.space.value;
+  const outside=mode==='外'||(!mode&&(template?.tags.includes('外景')||/户外|露天|街道|街头|广场|公园/.test(title)));
   site.sets=(project.sets||[]).filter(s=>s.site===site.id);
   const existing=story.parts.some(q=>q.site===site.id&&q.link);
   for(const scene of scenes)scene.interaction=interactionCue(scene);
   const jobs=scenes.map(t=>t.interaction).filter(c=>c?.assetId);
   const byWindow=jobs.some(c=>c.window);
-  const profile=profiles.find(([re])=>re.test(title));
+  const profile=profiles.find(([re])=>re.test(use));
   const actions=scenes.flatMap(s=>s.lines.map(l=>l.text)).join(' ');
   site.use=profile?.[2]||'public';
   site.door=/右侧入口|门在右|右边的门|右侧的门/.test(actions)?'right':'left';
   site.window=!/无窗|没有窗|不透光的密室/.test(actions);
   if(byWindow&&site.window&&!/左侧入口|门在左|左边的门|左侧的门/.test(actions))site.door='right';
+  if(fields.door.value)site.door=fields.door.value;
+  if(fields.window.value)site.window=fields.window.value==='yes';
   site.preset=match.index;
   site.fixed=site.sets.length===1?site.sets[0]:null;
-  site.notes=[];
+  site.notes=brief.issues.filter(t=>!t.startsWith('缺资料'));
   if(['未分场','未命名场景'].includes(title))site.notes.push('未识别明确地点，建议先核对分场');
   if(existing&&!site.fixed)site.notes.push('已有同地片场，请核对布景或从原场定版后再生成');
   if(site.sets.length>1)site.notes.push('同地有多个定版，请选择版本');
@@ -146,7 +147,7 @@ export function planScript(original,rows){
    // and the affordances required by the action, before adding loose items.
    const allowed=[profile[1],...profile[3]||[]].map(id=>'cluster_'+id);
    const wanted=new Set(scenes.flatMap(s=>[...s.wants.keys()]));
-   const candidates=library.groups.filter(g=>allowed.includes(g.id)).flatMap(g=>g.variants.map(v=>{
+   const candidates=library.groups.filter(g=>allowed.includes(g.id)).flatMap(g=>g.variants.filter(v=>v.items.every(o=>byId.has(o.id))).map(v=>{
     const activity=jobs.filter(cue=>v.items.some(o=>matches(cue,byId.get(o.id))));
     const score=v.items.reduce((sum,o)=>sum+(wanted.has(o.id)?1:-.4),0)+activity.length*5-(g.id===allowed[0]?0:3);
     return {id:g.id,v,score,beside:site.window&&activity.some(c=>c.window)}
@@ -159,14 +160,5 @@ export function planScript(original,rows){
   site.selected=!site.notes.length||!!site.fixed;
   site.active=0
  }
- const casting=new Map();
- for(const p of story.parts)if(p.link){
-  const prior=project.scenes.find(s=>s.uid===p.link);
-  for(const o of Object.values(prior?.items||{}))if(!o.hide&&['a','b'].includes(o.kind)&&!casting.has(o.name))casting.set(o.name,o.kind)
- }
- for(const p of story.parts)for(const name of p.people)if(!casting.has(name)){
-  const other=p.people.find(n=>casting.has(n));
-  casting.set(name,other?(casting.get(other)==='a'?'b':'a'):(casting.size%2?'b':'a'))
- }
- return {project,sites:[...sites.values()],rows,byId,casting,skipped:story.parts.filter(p=>p.link).length}
+ return {project,sites:[...sites.values()],rows,byId,needs,casting:needs.cast,skipped:story.parts.filter(p=>p.link).length}
 }

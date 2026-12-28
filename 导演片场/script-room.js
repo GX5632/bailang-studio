@@ -190,7 +190,7 @@ export function createScriptRoom(){
   </div>`;
   root.innerHTML=`<div class="scriptBar"><div class="scriptName" title="${esc(name)}">${glyph('book')}<h1>${esc(name)}</h1></div>
    <nav aria-label="剧本工作区">${tabs.map(([id,text])=>`<button id="${id}" aria-current="${mode===id?'page':'false'}">${text}</button>`).join('')}</nav>
-   <div class="readerTools">${write||review?'<button id="buildSpaces" title="从剧本生成可编辑的三维片场">剧本搭景</button>':''}${tool('smaller','A−',null,'缩小字号')}${tool('larger','A+',null,'放大字号')}${tool('paperTheme','','half','切换浅色或深色稿纸')}
+   <div class="readerTools">${write||review?'<button id="designNeeds" title="选模前核对地点要求、人物尺度和本场依据">地点方案</button><button id="buildSpaces" title="从剧本生成可编辑的三维片场">剧本搭景</button>':''}${tool('smaller','A−',null,'缩小字号')}${tool('larger','A+',null,'放大字号')}${tool('paperTheme','','half','切换浅色或深色稿纸')}
     <span class="toolRule"></span>${tool('readFocus','专注','expand','切换专注模式')}</div></div>
    <div class="roomBody mode-${mode}">${hasNav?side(selected<0?parts:parts.filter((_,i)=>groupsByPart[i]===selected),linked):''}
     <div class="scriptCanvas">${write?draftTools():review?reviewPage():notesView(data,mode==='outline')}</div>

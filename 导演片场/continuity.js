@@ -2,6 +2,7 @@ import {itemsAt,shotStart} from './motion.js';
 import {createScene,decode,validName} from './project.js';
 import {locationOf} from './catalog.js';
 import {stageDrafts,timeLight} from './staging.js';
+import {castDesign} from './cast-design.js';
 import {identify,uuid} from './cuts.js';
 import {aspect} from './format.js';
 
@@ -38,10 +39,10 @@ export function continuation(project,part,source,edge='end',relight=false){
  return direct(project,part,s)
 }
 
-function direct(project,part,s){
+function direct(project,part,s,design=castDesign(project)){
  const draft=structuredClone(part);
  if(!draft.drafts?.length)draft.drafts=[{name:'续拍起始镜',sec:3,mm:s.shots[0].mm}];
- stageDrafts(s,draft,aspect(project.story.brief?.ratio),true);
+ stageDrafts(s,draft,aspect(project.story.brief?.ratio),true,undefined,design);
  return s
 }
 
@@ -58,7 +59,7 @@ export function fixedSet(source,title,ids){
  }
  return set
 }
-export function startFromSet(project,part,set){
+export function startFromSet(project,part,set,design){
  const parts=project.story?.parts||[];
  if(!parts.includes(part)||part.link||!project.sets?.includes(set)||set.site!==part.site)throw Error('请选择当前地点的定版布景');
  const s=createScene(locationOf(set.template));
@@ -70,7 +71,7 @@ export function startFromSet(project,part,set){
  if(!s.items.letter&&!s.items.bag&&!s.items.car)s.items.letter={name:'信封',kind:'letter',x:0,y:0,z:0,yaw:0,size:1,hide:true};
  timeLight(s,{when:part.when,info:true});s.custom=true;
  s.at=0;s.sel='cam';s.shots=s.shots.slice(0,1);
- return direct(project,part,s)
+ return direct(project,part,s,design)
 }
 
 // Validate the result without mutating the live project or consuming its drafts.

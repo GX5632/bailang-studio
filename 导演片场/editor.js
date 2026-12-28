@@ -464,7 +464,7 @@ function addAtom(o){
 }
 function openPlanner(){
  timeline.stop();
- layoutDialog({scene:d,time:timeline.time,parts:project.story?.parts||[],ratio:aspect(project.story?.brief?.ratio),
+ layoutDialog({scene:d,time:timeline.time,project,parts:project.story?.parts||[],ratio:aspect(project.story?.brief?.ratio),
   apply({scene,fresh,part}){
    collapsed.delete('道具与陈设');
    if(part){
