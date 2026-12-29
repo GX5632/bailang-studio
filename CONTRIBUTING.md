@@ -2,11 +2,11 @@
 
 百浪想让创作者一个人也能排完整部戏。想帮忙的话，可以写一场戏、做一件道具，或者帮忙看看别人提交的改动。
 
-[项目目标](README.md#我们的目标与愿景) · [已有问题](https://github.com/a13608605342/bailang-studio/issues) · [正在评审的改动](https://github.com/a13608605342/bailang-studio/pulls)
+[项目目标](README.md#我们的目标与愿景) · [已有问题](https://github.com/GX5632/bailang-studio/issues) · [正在评审的改动](https://github.com/GX5632/bailang-studio/pulls)
 
 ## 第一次参与
 
-先看[可认领的任务](README.md#一起做百浪)，点开感兴趣的 Issue。如果已经有人在做，可以留言商量怎么分工。遇到新问题，也可以直接[新建 Issue](https://github.com/a13608605342/bailang-studio/issues/new/choose)。
+先看[可认领的任务](README.md#一起做百浪)，点开感兴趣的 Issue。如果已经有人在做，可以留言商量怎么分工。遇到新问题，也可以直接[新建 Issue](https://github.com/GX5632/bailang-studio/issues/new/choose)。
 
 | 你熟悉的工作 | 可以从这件事开始 |
 | --- | --- |
@@ -14,11 +14,11 @@
 | 编剧、场记 | 写两三场共用一个地点的戏，标明哪些物件要接着用，哪些只能出现在其中一场 |
 | 三维建模 | 跟[模型库指南](项目思路与模型库.md)做一件能独立挪动的物件。附上尺寸、朝向、用途和来源 |
 | 开发、测试 | 读[开发接手指南](开发接手指南.md)，换一块公告栏，检查走位和跟移镜头能否随之调整，再看同一走廊的其他场次 |
-| 愿意帮忙评审 | 选一份[待合并的改动](https://github.com/a13608605342/bailang-studio/pulls)，确认它解决了什么，是否会影响其他场次或旧存档 |
+| 愿意帮忙评审 | 选一份[待合并的改动](https://github.com/GX5632/bailang-studio/pulls)，确认它解决了什么，是否会影响其他场次或旧存档 |
 
 ### 报告问题
 
-[新建 Issue](https://github.com/a13608605342/bailang-studio/issues/new/choose) 时，请写清场次、镜头和操作步骤，说明你原本想看到什么、实际看到了什么。下面是一份虚构的报告，供你参考。
+[新建 Issue](https://github.com/GX5632/bailang-studio/issues/new/choose) 时，请写清场次、镜头和操作步骤，说明你原本想看到什么、实际看到了什么。下面是一份虚构的报告，供你参考。
 
 > 我在《赴约》第二场把靠门的椅子往外拉了一点，下载副本后重新导入。我只改了夜戏，原以为白天那场戏不会变。切回第一场一看，白天的椅子也挪了。
 

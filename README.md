@@ -10,7 +10,7 @@
 
 **在本机用白模反复试拍，视频生成费为零。** 你可以先比较几种拍法，选定镜头后再交给视频模型渲染，省下反复“抽卡”的钱。百浪目前能做的是白模预演，制作成片还需要其他工具。外部 AI 服务可能收费。
 
-[下载 Windows 免安装版](https://github.com/a13608605342/bailang-studio/releases/download/v0.1.0-preview.1/bailang-windows-preview.zip)　·　[看 30 秒演示](https://github.com/a13608605342/bailang-studio/releases/download/v0.1.0-preview.1/bailang-30s.mp4)　·　[三分钟上手](#试排两场戏)　·　[认领任务](#一起做百浪)　·　[使用许可](#使用许可)
+[下载 Windows 免安装版](https://github.com/GX5632/bailang-studio/releases/download/v0.1.0-preview.1/bailang-windows-preview.zip)　·　[看 30 秒演示](https://github.com/GX5632/bailang-studio/releases/download/v0.1.0-preview.1/bailang-30s.mp4)　·　[三分钟上手](#试排两场戏)　·　[认领任务](#一起做百浪)　·　[使用许可](#使用许可)
 
 [产品总纲](百浪总纲.md) · [空间设计与研发顺序](导演片场/研发路线.md) · [开发接手指南](开发接手指南.md)
 
@@ -24,11 +24,11 @@
 
 **右边先拍保温杯。** 小孟看见这只杯子，会有什么反应？三秒后，镜头切回他的脸。
 
-两版用的是同一段表演、同一组镜头，只调换了后两个镜头的顺序。[30 秒对照视频](https://github.com/a13608605342/bailang-studio/releases/download/v0.1.0-preview.1/bailang-30s.mp4)先后播放两个版本，最后六秒并排对照。
+两版用的是同一段表演、同一组镜头，只调换了后两个镜头的顺序。[30 秒对照视频](https://github.com/GX5632/bailang-studio/releases/download/v0.1.0-preview.1/bailang-30s.mp4)先后播放两个版本，最后六秒并排对照。
 
 ## 试排两场戏
 
-[下载 Windows 免安装包](https://github.com/a13608605342/bailang-studio/releases/download/v0.1.0-preview.1/bailang-windows-preview.zip)（约 6.4 MB），完整解压后，用 Edge 或 Chrome 打开「百浪 · 工作台.html」。两份《赴约》示例都在压缩包里，可以直接修改。无需注册账号、安装 Node.js 或填写 AI 密钥。
+[下载 Windows 免安装包](https://github.com/GX5632/bailang-studio/releases/download/v0.1.0-preview.1/bailang-windows-preview.zip)（约 6.4 MB），完整解压后，用 Edge 或 Chrome 打开「百浪 · 工作台.html」。两份《赴约》示例都在压缩包里，可以直接修改。无需注册账号、安装 Node.js 或填写 AI 密钥。
 
 点「进入片场」。如果当前打开的是自己的剧目，请先点左上角的剧目名，选「下载副本」，保存好自己的作品。
 
@@ -49,11 +49,11 @@
 <summary>打不开工作台、缺少模型，或者担心剧本会发给 AI？</summary>
 
 - **只能看到封面。** 请完整解压 `bailang-windows-preview.zip`，让启动页和「导演片场」文件夹留在同一目录。GitHub 自动附带的 Source code 需要先构建。如果画面一片空白，请确认浏览器支持 WebGL 2。
-- **想自己加模型。** 工作台带有 168 个预置场景。随附的餐厅示例另有三件可以单独移动的模型，分别是餐桌、餐椅和保温杯。你可以[单独下载这套模型](https://github.com/a13608605342/bailang-studio/releases/download/v0.1.0-preview.1/bailang-sample-models.zip)，也可以照着[建库指南](项目思路与模型库.md)制作自己的道具。
+- **想自己加模型。** 工作台带有 168 个预置场景。随附的餐厅示例另有三件可以单独移动的模型，分别是餐桌、餐椅和保温杯。你可以[单独下载这套模型](https://github.com/GX5632/bailang-studio/releases/download/v0.1.0-preview.1/bailang-sample-models.zip)，也可以照着[建库指南](项目思路与模型库.md)制作自己的道具。
 - **剧本和费用。** 本地排镜、放映都不需要调用 AI。使用「AI 深读此地点」时，可以先查看准备发送的内容。确认后，百浪会把相关剧本动作、人物、时间、地点和可用模型信息发给你指定的服务商。服务商可能收费。
 - **备份和迁移。** 剧目文件会记录用到了哪些模型。换电脑时，除了剧本和剧目文件，还要带上对应版本的自建模型和其他素材。
 
-[查看版本说明和文件校验值](https://github.com/a13608605342/bailang-studio/releases/tag/v0.1.0-preview.1) · [反馈问题](https://github.com/a13608605342/bailang-studio/issues/new/choose)
+[查看版本说明和文件校验值](https://github.com/GX5632/bailang-studio/releases/tag/v0.1.0-preview.1) · [反馈问题](https://github.com/GX5632/bailang-studio/issues/new/choose)
 
 </details>
 
@@ -102,25 +102,25 @@
 
 | 可认领的任务 | 第一步可以做什么 |
 | --- | --- |
-| [#6 让人物从楼梯口走到公告栏前](https://github.com/a13608605342/bailang-studio/issues/6) | 在学校走廊的平面图上标出入口、通道和停步的位置 |
-| [#7 写一份模型投稿指南](https://github.com/a13608605342/bailang-studio/issues/7) | 自己建一个笔记本模型，写清尺寸、朝向、摆放位置和授权信息 |
-| [#8 自动打包 Windows 免安装版](https://github.com/a13608605342/bailang-studio/issues/8) | 整理现在的手工打包步骤，写成一条能重复执行的命令 |
-| [#9 让两个人在窄道里错身而过](https://github.com/a13608605342/bailang-studio/issues/9) | 画出两条路线，试试让不同的人先走，看看哪种安排更自然 |
-| [#10 用代码编排一个镜头](https://github.com/a13608605342/bailang-studio/issues/10) | 写一段示例，说明怎样让小孟在门口多停两秒 |
-| [#11 对照白模预演和 AI 成片](https://github.com/a13608605342/bailang-studio/issues/11) | 用已有授权的素材，逐镜记录人物走位和切换时机有哪些变化 |
+| [#6 让人物从楼梯口走到公告栏前](https://github.com/GX5632/bailang-studio/issues/6) | 在学校走廊的平面图上标出入口、通道和停步的位置 |
+| [#7 写一份模型投稿指南](https://github.com/GX5632/bailang-studio/issues/7) | 自己建一个笔记本模型，写清尺寸、朝向、摆放位置和授权信息 |
+| [#8 自动打包 Windows 免安装版](https://github.com/GX5632/bailang-studio/issues/8) | 整理现在的手工打包步骤，写成一条能重复执行的命令 |
+| [#9 让两个人在窄道里错身而过](https://github.com/GX5632/bailang-studio/issues/9) | 画出两条路线，试试让不同的人先走，看看哪种安排更自然 |
+| [#10 用代码编排一个镜头](https://github.com/GX5632/bailang-studio/issues/10) | 写一段示例，说明怎样让小孟在门口多停两秒 |
+| [#11 对照白模预演和 AI 成片](https://github.com/GX5632/bailang-studio/issues/11) | 用已有授权的素材，逐镜记录人物走位和切换时机有哪些变化 |
 
 ### 招募共同维护者
 
 如果你愿意长期跟进问题、审核代码或合并提交，请写信给我 **[gaoxuan5632@qq.com](mailto:gaoxuan5632@qq.com)**。说说你做过什么、想负责哪一部分、能投入多少时间。如果彼此合适，我愿意把这个公开仓库的维护权限交给你。
 
-[开发接手指南](开发接手指南.md) · [模型库搭建指南](项目思路与模型库.md) · [提交与评审](CONTRIBUTING.md) · [待评审的改动](https://github.com/a13608605342/bailang-studio/pulls)
+[开发接手指南](开发接手指南.md) · [模型库搭建指南](项目思路与模型库.md) · [提交与评审](CONTRIBUTING.md) · [待评审的改动](https://github.com/GX5632/bailang-studio/pulls)
 
 ### 从源码构建
 
 <details>
 <summary>开发者在本机构建离线版和网页端</summary>
 
-下载并解压[项目源码](https://github.com/a13608605342/bailang-studio/archive/refs/heads/main.zip)，或用 Git 克隆仓库。以下步骤以 Windows、Node.js 25.2.1 和支持 WebGL 2 的 Edge 为例。首次安装依赖需要联网。使用 Chrome 时，先在 PowerShell 中运行 `$env:BAILANG_BROWSER = "chrome"`。
+下载并解压[项目源码](https://github.com/GX5632/bailang-studio/archive/refs/heads/main.zip)，或用 Git 克隆仓库。以下步骤以 Windows、Node.js 25.2.1 和支持 WebGL 2 的 Edge 为例。首次安装依赖需要联网。使用 Chrome 时，先在 PowerShell 中运行 `$env:BAILANG_BROWSER = "chrome"`。
 
 在包含本文件的目录打开 PowerShell，依次执行下面四条命令。它们会安装依赖、生成示例模型，再分别构建离线版和本机网页端。
 
